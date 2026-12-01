@@ -1,7 +1,35 @@
 export type TaskStatus = 'todo' | 'in-progress' | 'waiting' | 'done'
 export type TaskPriority = 'high' | 'medium' | 'low'
 
+// One row from GET /api/tasks (used by the Tasks page)
 export type Task = {
+  id: number
+  title: string
+  client_id: number
+  project_id: number | null
+  waiting_on_contact_id: number | null
+  client: string
+  project: string | null
+  status: TaskStatus
+  priority: TaskPriority
+  due_date: string | null // "2026-10-19"
+  overdue: boolean | null
+  waiting_on: string | null
+}
+
+// What POST /api/tasks expects
+export type NewTask = {
+  client_id: number
+  project_id: number | null
+  title: string
+  status: TaskStatus
+  priority: TaskPriority
+  due_date: string | null
+  waiting_on_contact_id: number | null
+}
+
+// Old fake data. The Projects pages still use it until they're connected to the API.
+export type MockTask = {
   id: number
   title: string
   client: string
@@ -13,7 +41,7 @@ export type Task = {
   waitingOn?: string
 }
 
-export const initialTasks: Task[] = [
+export const initialTasks: MockTask[] = [
   { id: 1, title: 'Call John Smith about open positions', client: 'ABC Manufacturing', project: 'ABC Manufacturing Hiring', status: 'in-progress', priority: 'high', due: 'Today, 10:00 AM' },
   { id: 2, title: 'Review candidate documents', client: 'ABC Manufacturing', project: 'ABC Manufacturing Hiring', status: 'todo', priority: 'high', due: 'Today, 2:00 PM' },
   { id: 3, title: 'Send candidate list to John Smith', client: 'ABC Manufacturing', project: 'ABC Manufacturing Hiring', status: 'todo', priority: 'medium', due: 'Tomorrow' },
