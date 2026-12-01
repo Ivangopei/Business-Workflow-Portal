@@ -163,9 +163,26 @@ function AddTaskModal({ clientNames, projectNames, nextId, onClose, onSave }: Ad
   )
 }
 
+type StatusFilter = 'all' | TaskStatus
+
+const statusTabs: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'todo', label: 'To do' },
+  { value: 'in-progress', label: 'In progress' },
+  { value: 'waiting', label: 'Waiting on' },
+  { value: 'done', label: 'Done' },
+]
+
 function Tasks() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks)
   const [isModalOpen, setIsModalOpen] = useState(false)
+
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+
+  const visibleTasks =
+  statusFilter === 'all'
+    ? tasks
+    : tasks.filter((task) => task.status === statusFilter)
 
   const clientNames = [...new Set(tasks.map((task) => task.client))]
   const projectNames = [...new Set(tasks.flatMap((task) => (task.project ? [task.project] : [])))]
@@ -188,11 +205,15 @@ function Tasks() {
 
       <div className="page-toolbar">
         <div className="status-tabs">
-          <button className="status-tab active">All</button>
-          <button className="status-tab">To do</button>
-          <button className="status-tab">In progress</button>
-          <button className="status-tab">Waiting on</button>
-          <button className="status-tab">Done</button>
+          {statusTabs.map((tab) => (
+            <button
+              key={tab.value}
+              className={`status-tab ${statusFilter === tab.value ? 'active' : ''}`}
+              onClick={() => setStatusFilter(tab.value)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         <input type="text" placeholder="Search tasks..." />
@@ -210,7 +231,13 @@ function Tasks() {
           </thead>
 
           <tbody>
-            {tasks.map((task) => (
+            {visibleTasks.length === 0 && (
+              <tr>
+                <td colSpan={4} className="empty-state">No tasks here.</td>
+              </tr>
+            )}
+
+            {visibleTasks.map((task) => (
               <tr
                 key={task.id}
                 className={task.status === 'done' ? 'task-done' : ''}
