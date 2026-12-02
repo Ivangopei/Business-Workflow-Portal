@@ -1,45 +1,92 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
+// One row from GET /api/contacts
 type Contact = {
   id: number
   name: string
+  role: string | null
+  email: string | null
+  phone: string | null
+  is_primary: boolean
+  last_contacted_on: string | null
+  client_id: number
   company: string
-  role: string
-  email: string
-  phone: string
 }
 
-const initialContacts: Contact[] = [
-  { id: 1, name: 'John Smith', company: 'ABC Manufacturing', role: 'HR Manager', email: 'john@abcmanufacturing.com', phone: '(555) 123-4567' },
-  { id: 2, name: 'Sarah Miller', company: 'XYZ Logistics', role: 'Recruiter', email: 'sarah@xyzlogistics.com', phone: '(555) 234-5678' },
-  { id: 3, name: 'Mike Johnson', company: 'Global Foods', role: 'Owner', email: 'mike@globalfoods.com', phone: '(555) 345-6789' },
-  { id: 4, name: 'Emily Davis', company: 'Midwest Industries', role: 'Operations Manager', email: 'emily@midwestindustries.com', phone: '(555) 456-7890' },
-]
+// What POST / PUT /api/contacts expects
+type NewContact = {
+  client_id: number
+  name: string
+  role: string | null
+  email: string | null
+  phone: string | null
+  is_primary: boolean
+}
 
-type AddContactModalProps = {
-  companies: string[]
-  nextId: number
+type ClientOption = { id: number; name: string }
+
+async function fetchContacts(): Promise<Contact[]> {
+  const response = await fetch('/api/contacts')
+  if (!response.ok) throw new Error(`Server error (${response.status})`)
+  return response.json()
+}
+
+// FastAPI sends errors as { "detail": "..." }. Use that message when there is one.
+async function errorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = await response.json()
+    if (typeof body.detail === 'string') return body.detail
+  } catch {
+    // the response had no JSON body
+  }
+  return `${fallback} (${response.status})`
+}
+
+type ContactModalProps = {
+  contact: Contact | null // null = adding a new contact, a contact = editing that contact
   onClose: () => void
-  onSave: (contact: Contact) => void
+  onSave: (contact: NewContact) => Promise<void>
 }
 
-function AddContactModal({ companies, nextId, onClose, onSave }: AddContactModalProps) {
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+// One popup for both "Add contact" and "Edit contact".
+// When editing, every field starts filled in with the contact's current info.
+function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
+  const isEditing = contact !== null
+  const [clientId, setClientId] = useState(contact ? String(contact.client_id) : '')
+  const [clients, setClients] = useState<ClientOption[]>([])
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
+  // Load the company dropdown once, when the modal opens
+  useEffect(() => {
+    fetch('/api/clients')
+      .then((r) => r.json())
+      .then(setClients)
+      .catch(() => setError('Could not load companies. Is the API running?'))
+  }, [])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     const form = new FormData(event.currentTarget)
 
-    const newContact: Contact = {
-      id: nextId,
+    const newContact: NewContact = {
+      client_id: Number(clientId),
       name: String(form.get('name')).trim(),
-      company: String(form.get('company')).trim(),
-      role: String(form.get('role')).trim(),
-      email: String(form.get('email')).trim(),
-      phone: String(form.get('phone')).trim(),
+      role: String(form.get('role') ?? '').trim() || null,
+      email: String(form.get('email') ?? '').trim() || null,
+      phone: String(form.get('phone') ?? '').trim() || null,
+      is_primary: form.get('isPrimary') === 'on',
     }
 
-    onSave(newContact)
+    setIsSaving(true)
+    setError(null)
+    try {
+      await onSave(newContact)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the contact')
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -49,9 +96,9 @@ function AddContactModal({ companies, nextId, onClose, onSave }: AddContactModal
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="add-contact-title">
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title">
         <div className="modal-header">
-          <h3 id="add-contact-title">Add contact</h3>
+          <h3 id="contact-modal-title">{isEditing ? 'Edit contact' : 'Add contact'}</h3>
           <button className="modal-close" onClick={onClose} aria-label="Close">×</button>
         </div>
 
@@ -59,45 +106,77 @@ function AddContactModal({ companies, nextId, onClose, onSave }: AddContactModal
           <div className="modal-body">
             <div className="form-field">
               <label htmlFor="contact-name">Full name</label>
-              <input id="contact-name" name="name" type="text" required autoFocus />
+              <input
+                id="contact-name"
+                name="name"
+                type="text"
+                required
+                autoFocus
+                defaultValue={contact?.name}
+              />
             </div>
 
             <div className="form-field">
               <label htmlFor="contact-company">Company</label>
-              <input
+              <select
                 id="contact-company"
-                name="company"
-                type="text"
-                list="company-options"
-                placeholder="Start typing or pick a company"
+                value={clientId}
+                onChange={(event) => setClientId(event.target.value)}
                 required
-              />
-              <datalist id="company-options">
-                {companies.map((company) => (
-                  <option value={company} key={company} />
+              >
+                <option value="" disabled>Pick a company</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
-              </datalist>
+              </select>
             </div>
 
             <div className="form-field">
               <label htmlFor="contact-role">Role</label>
-              <input id="contact-role" name="role" type="text" placeholder="e.g. HR Manager" />
+              <input
+                id="contact-role"
+                name="role"
+                type="text"
+                placeholder="e.g. HR Manager"
+                defaultValue={contact?.role ?? ''}
+              />
             </div>
 
             <div className="form-field">
               <label htmlFor="contact-email">Email</label>
-              <input id="contact-email" name="email" type="email" placeholder="name@company.com" />
+              <input
+                id="contact-email"
+                name="email"
+                type="email"
+                placeholder="name@company.com"
+                defaultValue={contact?.email ?? ''}
+              />
             </div>
 
             <div className="form-field">
               <label htmlFor="contact-phone">Phone</label>
-              <input id="contact-phone" name="phone" type="tel" placeholder="(555) 123-4567" />
+              <input
+                id="contact-phone"
+                name="phone"
+                type="tel"
+                placeholder="(555) 123-4567"
+                defaultValue={contact?.phone ?? ''}
+              />
             </div>
+
+            <label className="checkbox-option">
+              <input type="checkbox" name="isPrimary" defaultChecked={contact?.is_primary ?? false} />
+              Primary contact for this company
+            </label>
           </div>
+
+          {error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="modal-footer">
             <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
-            <button type="submit">Add contact</button>
+            <button type="submit" disabled={isSaving}>
+              {isSaving ? 'Saving...' : isEditing ? 'Save changes' : 'Add contact'}
+            </button>
           </div>
         </form>
       </div>
@@ -106,15 +185,118 @@ function AddContactModal({ companies, nextId, onClose, onSave }: AddContactModal
 }
 
 function Contacts() {
-  const [contacts, setContacts] = useState<Contact[]>(initialContacts)
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editingContact, setEditingContact] = useState<Contact | null>(null) // null = adding
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
 
-  // Every company, each one only once. Recomputed whenever contacts change,
-  // so a company typed into the form shows up in the filter right away.
+  const [companyFilter, setCompanyFilter] = useState('all')
+  const [searchText, setSearchText] = useState('')
+
+  // Every company that has contacts, each one only once, for the filter dropdown
   const companies = [...new Set(contacts.map((contact) => contact.company))]
 
-  function handleSave(newContact: Contact) {
-    setContacts([...contacts, newContact])
+  const search = searchText.trim().toLowerCase()
+
+  // The contacts to show in the table: a contact must pass every filter
+  const visibleContacts = contacts.filter((contact) => {
+    const matchesCompany = companyFilter === 'all' || contact.company === companyFilter
+    const matchesSearch =
+      search === '' ||
+      contact.name.toLowerCase().includes(search) ||
+      contact.company.toLowerCase().includes(search) ||
+      (contact.role ?? '').toLowerCase().includes(search) ||
+      (contact.email ?? '').toLowerCase().includes(search) ||
+      (contact.phone ?? '').toLowerCase().includes(search)
+
+    return matchesCompany && matchesSearch
+  })
+
+  // Checkbox helpers. "Select all" works on the contacts currently shown (after filters).
+  const allVisibleSelected =
+    visibleContacts.length > 0 && visibleContacts.every((contact) => selectedIds.includes(contact.id))
+  const someVisibleSelected = visibleContacts.some((contact) => selectedIds.includes(contact.id))
+
+  function toggleOne(contactId: number) {
+    setSelectedIds((current) =>
+      current.includes(contactId)
+        ? current.filter((id) => id !== contactId) // already checked -> uncheck
+        : [...current, contactId], // not checked -> check
+    )
+  }
+
+  function toggleAll() {
+    setSelectedIds(allVisibleSelected ? [] : visibleContacts.map((contact) => contact.id))
+  }
+
+  // Deletes the given contacts through the API, then reloads the table.
+  // Some deletes can be refused (a task is waiting on that contact), so
+  // collect those messages and show them together at the end.
+  async function deleteContacts(contactIds: number[]) {
+    const message =
+      contactIds.length === 1
+        ? 'Delete this contact? Their follow-ups will be deleted too.'
+        : `Delete ${contactIds.length} contacts? Their follow-ups will be deleted too.`
+    if (!window.confirm(message)) return
+
+    const problems: string[] = []
+
+    await Promise.all(
+      contactIds.map(async (id) => {
+        try {
+          const response = await fetch(`/api/contacts/${id}`, { method: 'DELETE' })
+          if (!response.ok && response.status !== 404) {
+            const name = contacts.find((contact) => contact.id === id)?.name ?? `Contact ${id}`
+            problems.push(`${name}: ${await errorMessage(response, 'Could not delete')}`)
+          }
+        } catch {
+          problems.push('Could not delete. Is the API running?')
+        }
+      }),
+    )
+
+    if (problems.length > 0) window.alert(problems.join('\n'))
+
+    setSelectedIds((current) => current.filter((id) => !contactIds.includes(id)))
+    setContacts(await fetchContacts())
+  }
+
+  // Load the contacts once, when the page opens
+  useEffect(() => {
+    fetchContacts()
+      .then(setContacts)
+      .catch(() => setLoadError('Could not load contacts. Is the API running?'))
+      .finally(() => setIsLoading(false))
+  }, [])
+
+  function openAddModal() {
+    setEditingContact(null)
+    setIsModalOpen(true)
+  }
+
+  function openEditModal(contact: Contact) {
+    setEditingContact(contact)
+    setIsModalOpen(true)
+  }
+
+  // Saves the form through the API, then reloads the table.
+  // Adding:  POST /api/contacts       -> contacts_create in the database
+  // Editing: PUT  /api/contacts/{id}  -> contacts_update in the database
+  async function handleSave(newContact: NewContact) {
+    const url = editingContact ? `/api/contacts/${editingContact.id}` : '/api/contacts'
+    const response = await fetch(url, {
+      method: editingContact ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newContact),
+    })
+
+    if (!response.ok) {
+      throw new Error(await errorMessage(response, 'Could not save the contact'))
+    }
+
+    setContacts(await fetchContacts())
     setIsModalOpen(false)
   }
 
@@ -122,77 +304,146 @@ function Contacts() {
     <div className="contacts-page">
 
       <div className="page-header">
-        <div>
-          <p className="page-description">
-            Manage the people you work with.
-          </p>
+        <p className="page-description">
+          Manage the people you work with.
+        </p>
+
+        <button onClick={openAddModal}>+ Add Contact</button>
+      </div>
+
+      <div className="page-toolbar">
+        <div className="toolbar-filters">
+          <select
+            value={companyFilter}
+            onChange={(event) => setCompanyFilter(event.target.value)}
+            aria-label="Filter by company"
+          >
+            <option value="all">All companies</option>
+            {companies.map((company) => (
+              <option key={company} value={company}>{company}</option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            placeholder="Search contacts..."
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            aria-label="Search contacts"
+          />
         </div>
-
-        <button onClick={() => setIsModalOpen(true)}>+ Add Contact</button>
       </div>
 
-      <div className="contact-filters">
-        <input
-          type="text"
-          placeholder="Search contacts..."
-        />
+      {selectedIds.length > 0 && (
+        <div className="selection-bar">
+          <span>{selectedIds.length} selected</span>
+          <button className="danger-button" onClick={() => deleteContacts(selectedIds)}>
+            Delete selected
+          </button>
+          <button className="secondary-button" onClick={() => setSelectedIds([])}>
+            Clear
+          </button>
+        </div>
+      )}
 
-        <select aria-label="Filter by company">
-          <option>All Companies</option>
-          {companies.map((company) => (
-            <option key={company}>{company}</option>
-          ))}
-        </select>
-      </div>
-
-      <div className="contacts-table-container">
-
-        <table className="contacts-table">
-
+      <div className="table-card">
+        <table className="data-table">
           <thead>
             <tr>
+              <th className="checkbox-cell">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  ref={(box) => {
+                    // the "-" state, like Gmail, when only some are checked
+                    if (box) box.indeterminate = someVisibleSelected && !allVisibleSelected
+                  }}
+                  onChange={toggleAll}
+                  aria-label="Select all contacts"
+                />
+              </th>
               <th>Name</th>
               <th>Company</th>
               <th>Role</th>
               <th>Contact</th>
+              <th aria-label="Actions"></th>
             </tr>
           </thead>
 
           <tbody>
-            {contacts.map((contact) => (
-              <tr key={contact.id}>
+            {visibleContacts.map((contact) => (
+              <tr key={contact.id} className={selectedIds.includes(contact.id) ? 'selected-row' : ''}>
+                <td className="checkbox-cell">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(contact.id)}
+                    onChange={() => toggleOne(contact.id)}
+                    aria-label={`Select ${contact.name}`}
+                  />
+                </td>
+
                 <td>
-                  <div className="contact-name">
+                  <button className="contact-name link-button" onClick={() => openEditModal(contact)}>
                     {contact.name}
-                  </div>
+                  </button>{' '}
+                  {contact.is_primary && (
+                    <span className="status-badge status-active">Primary</span>
+                  )}
                 </td>
 
-                <td>
-                  {contact.company}
-                </td>
+                <td>{contact.company}</td>
 
-                <td>
-                  {contact.role}
-                </td>
+                <td>{contact.role ?? '—'}</td>
 
                 <td>
                   <div className="contact-info">
-                    <span>{contact.email}</span>
-                    <span>{contact.phone}</span>
+                    <span>{contact.email ?? '—'}</span>
+                    <span>{contact.phone ?? '—'}</span>
                   </div>
+                </td>
+
+                <td className="actions-cell">
+                  <button
+                    className="icon-button"
+                    onClick={() => openEditModal(contact)}
+                    aria-label={`Edit ${contact.name}`}
+                    title="Edit"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+                  <button
+                    className="icon-button icon-button-danger"
+                    onClick={() => deleteContacts([contact.id])}
+                    aria-label={`Delete ${contact.name}`}
+                    title="Delete"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18" />
+                      <path d="M8 6V4h8v2" />
+                      <path d="M19 6l-1 14H6L5 6" />
+                      <path d="M10 11v6M14 11v6" />
+                    </svg>
+                  </button>
                 </td>
               </tr>
             ))}
           </tbody>
-
         </table>
 
+        {isLoading && <p className="empty-state">Loading contacts...</p>}
+        {loadError && <p className="empty-state">{loadError}</p>}
+        {!isLoading && !loadError && visibleContacts.length === 0 && (
+          <p className="empty-state">No contacts match these filters.</p>
+        )}
       </div>
 
       {isModalOpen && (
-        <AddContactModal
-          companies={companies}
-          nextId={Math.max(...contacts.map((contact) => contact.id)) + 1}
+        <ContactModal
+          key={editingContact?.id ?? 'new'}
+          contact={editingContact}
           onClose={() => setIsModalOpen(false)}
           onSave={handleSave}
         />
