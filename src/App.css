@@ -1950,3 +1950,54 @@ a.view-project-button {
 .danger-button:hover {
   background-color: #b91c1c;
 }
+
+/* Sign-in page */
+.login-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 380px;
+  padding: 32px;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+.login-card h1 {
+  margin: 0;
+  color: #172554;
+  font-size: 28px;
+}
+
+.login-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+/* Name and sign-out button at the bottom of the sidebar */
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 28px;
+  padding: 14px;
+  border-top: 1px solid #1e3a8a;
+  color: #dbeafe;
+  font-size: 14px;
+}
+
+.sidebar-user button {
+  padding: 7px 10px;
+  background-color: #1e3a8a;
+  font-size: 13px;
+}

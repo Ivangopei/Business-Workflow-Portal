@@ -1,15 +1,56 @@
-from fastapi import FastAPI
+import logging
+import os
+
+import psycopg
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
 from app.db import get_connection
-from app.routes import clients, contacts, documents, followups, projects, tasks
+from app.routes import auth, clients, contacts, documents, followups, projects, tasks
+from app.security import SIGNED_IN
 
-app = FastAPI(title="Atlas API")
+logger = logging.getLogger("atlas")
 
-app.include_router(clients.router)
-app.include_router(contacts.router)
-app.include_router(projects.router)
-app.include_router(tasks.router)
-app.include_router(followups.router)
-app.include_router(documents.router)
+# the /docs page lists every route, so it's off unless asked for
+docs_on = os.environ.get("API_DOCS", "").lower() == "true"
+
+app = FastAPI(
+    title="Atlas API",
+    docs_url="/docs" if docs_on else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if docs_on else None,
+)
+
+app.include_router(auth.router)
+
+# everything below needs a signed-in user
+for page in (clients, contacts, projects, tasks, followups, documents):
+    app.include_router(page.router, dependencies=SIGNED_IN)
+
+
+@app.middleware("http")
+async def no_caching(request: Request, call_next):
+    # client data shouldn't stay in the browser's cache after signing out
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.exception_handler(psycopg.OperationalError)
+def database_down(request: Request, error: psycopg.OperationalError):
+    logger.error("database error on %s: %s", request.url.path, error)
+    return JSONResponse(status_code=503, content={"detail": "The database is unavailable. Try again later."})
+
+
+@app.exception_handler(psycopg.errors.RaiseException)
+def refused_by_database(request: Request, error: psycopg.errors.RaiseException):
+    # the RAISE EXCEPTION checks in functions/*.sql, written for people to read
+    return JSONResponse(status_code=400, content={"detail": error.diag.message_primary})
+
+
+@app.exception_handler(psycopg.errors.ForeignKeyViolation)
+def missing_record(request: Request, error: psycopg.errors.ForeignKeyViolation):
+    return JSONResponse(status_code=400, content={"detail": "That client or contact no longer exists."})
 
 
 @app.get("/api/health")
@@ -17,7 +58,7 @@ def health():
     return {"status": "ok"}
 
 
-@app.get("/api/health/db")
+@app.get("/api/health/db", dependencies=SIGNED_IN)
 def health_db():
     with get_connection() as conn:
         conn.execute("SELECT 1")

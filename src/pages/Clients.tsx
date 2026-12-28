@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { apiFetch } from '../api'
 
 type ClientType = 'business' | 'individual'
 type ClientStatus = 'active' | 'waiting' | 'onboarding'
@@ -67,7 +68,7 @@ function toClient(row: ApiClient): Client {
 
 // Gets every client from the API
 async function fetchClients(): Promise<Client[]> {
-  const response = await fetch('/api/clients')
+  const response = await apiFetch('/api/clients')
   if (!response.ok) throw new Error(`Server error (${response.status})`)
   const rows = (await response.json()) as ApiClient[]
   return rows.map(toClient)
@@ -114,6 +115,14 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
       status: form.get('status') as ClientStatus,
       primary_contact: String(form.get('contact')).trim(),
       programs: form.getAll('programs') as Program[],
+    }
+
+    // unticking a program deletes that project, so ask first
+    const removed = (client?.programs ?? []).filter((program) => !newClient.programs.includes(program))
+    if (removed.length > 0) {
+      const names = removed.map((program) => programLabels[program]).join(', ')
+      const message = `Remove ${names}? This deletes this client's projects in that program. Their tasks are kept.`
+      if (!window.confirm(message)) return
     }
 
     setIsSaving(true)
@@ -303,7 +312,7 @@ function Clients() {
     try {
       await Promise.all(
         clientIds.map(async (id) => {
-          const response = await fetch(`/api/clients/${id}`, { method: 'DELETE' })
+          const response = await apiFetch(`/api/clients/${id}`, { method: 'DELETE' })
           if (!response.ok && response.status !== 404) {
             throw new Error(`Server error (${response.status})`)
           }
@@ -340,7 +349,7 @@ function Clients() {
   // Editing: PUT  /api/clients/{id}  -> clients_update in the database
   async function handleSave(newClient: NewClient) {
     const url = editingClient ? `/api/clients/${editingClient.id}` : '/api/clients'
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: editingClient ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newClient),

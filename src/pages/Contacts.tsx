@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { apiFetch } from '../api'
 
 // One row from GET /api/contacts
 type Contact = {
@@ -27,7 +28,7 @@ type NewContact = {
 type ClientOption = { id: number; name: string }
 
 async function fetchContacts(): Promise<Contact[]> {
-  const response = await fetch('/api/contacts')
+  const response = await apiFetch('/api/contacts')
   if (!response.ok) throw new Error(`Server error (${response.status})`)
   return response.json()
 }
@@ -60,7 +61,7 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
 
   // Load the company dropdown once, when the modal opens
   useEffect(() => {
-    fetch('/api/clients')
+    apiFetch('/api/clients')
       .then((r) => r.json())
       .then(setClients)
       .catch(() => setError('Could not load companies. Is the API running?'))
@@ -246,7 +247,7 @@ function Contacts() {
     await Promise.all(
       contactIds.map(async (id) => {
         try {
-          const response = await fetch(`/api/contacts/${id}`, { method: 'DELETE' })
+          const response = await apiFetch(`/api/contacts/${id}`, { method: 'DELETE' })
           if (!response.ok && response.status !== 404) {
             const name = contacts.find((contact) => contact.id === id)?.name ?? `Contact ${id}`
             problems.push(`${name}: ${await errorMessage(response, 'Could not delete')}`)
@@ -286,7 +287,7 @@ function Contacts() {
   // Editing: PUT  /api/contacts/{id}  -> contacts_update in the database
   async function handleSave(newContact: NewContact) {
     const url = editingContact ? `/api/contacts/${editingContact.id}` : '/api/contacts'
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: editingContact ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newContact),

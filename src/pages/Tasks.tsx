@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { apiFetch } from '../api'
 import type { Task, NewTask, TaskStatus, TaskPriority } from '../data/tasks'
 
 const statusLabels: Record<TaskStatus, string> = {
@@ -23,7 +24,7 @@ function parseDateInput(value: string): Date {
 }
 
 async function fetchTasks(): Promise<Task[]> {
-  const response = await fetch('/api/tasks')
+  const response = await apiFetch('/api/tasks')
   if (!response.ok) throw new Error(`Server error (${response.status})`)
   return response.json()
 }
@@ -65,9 +66,9 @@ function TaskModal({ task, onClose, onSave }: TaskModalProps) {
   // Load the dropdown options once, when the modal opens
   useEffect(() => {
     Promise.all([
-      fetch('/api/clients').then((r) => r.json()),
-      fetch('/api/projects').then((r) => r.json()),
-      fetch('/api/contacts').then((r) => r.json()),
+      apiFetch('/api/clients').then((r) => r.json()),
+      apiFetch('/api/projects').then((r) => r.json()),
+      apiFetch('/api/contacts').then((r) => r.json()),
     ])
       .then(([c, p, ct]) => {
         setClients(c)
@@ -297,7 +298,7 @@ function Tasks() {
     try {
       await Promise.all(
         taskIds.map(async (id) => {
-          const response = await fetch(`/api/tasks/${id}`, { method: 'DELETE' })
+          const response = await apiFetch(`/api/tasks/${id}`, { method: 'DELETE' })
           if (!response.ok && response.status !== 404) {
             throw new Error(`Server error (${response.status})`)
           }
@@ -334,7 +335,7 @@ function Tasks() {
   // Editing: PUT  /api/tasks/{id}  -> tasks_update in the database
   async function handleSave(newTask: NewTask) {
     const url = editingTask ? `/api/tasks/${editingTask.id}` : '/api/tasks'
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: editingTask ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newTask),
