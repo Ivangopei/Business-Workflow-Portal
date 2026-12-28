@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiFetch, errorMessage } from '../api'
+import { t } from '../i18n'
 
 // One row from GET /api/contacts
 type Contact = {
@@ -54,7 +55,7 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
     apiFetch('/api/clients')
       .then((r) => r.json())
       .then(setClients)
-      .catch(() => setError('Could not load companies. Is the API running?'))
+      .catch(() => setError(t('Could not load companies. Is the API running?')))
   }, [])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -75,7 +76,7 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
     try {
       await onSave(newContact)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the contact')
+      setError(err instanceof Error ? err.message : t('Could not save the contact'))
       setIsSaving(false)
     }
   }
@@ -89,14 +90,14 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
     >
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title">
         <div className="modal-header">
-          <h3 id="contact-modal-title">{isEditing ? 'Edit contact' : 'Add contact'}</h3>
-          <button className="modal-close" onClick={onClose} aria-label="Close">×</button>
+          <h3 id="contact-modal-title">{isEditing ? t('Edit contact') : t('Add contact')}</h3>
+          <button className="modal-close" onClick={onClose} aria-label={t('Close')}>×</button>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <div className="form-field">
-              <label htmlFor="contact-name">Full name</label>
+              <label htmlFor="contact-name">{t('Full name')}</label>
               <input
                 id="contact-name"
                 name="name"
@@ -108,14 +109,14 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
             </div>
 
             <div className="form-field">
-              <label htmlFor="contact-company">Company</label>
+              <label htmlFor="contact-company">{t('Company')}</label>
               <select
                 id="contact-company"
                 value={clientId}
                 onChange={(event) => setClientId(event.target.value)}
                 required
               >
-                <option value="" disabled>Pick a company</option>
+                <option value="" disabled>{t('Pick a company')}</option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -123,18 +124,18 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
             </div>
 
             <div className="form-field">
-              <label htmlFor="contact-role">Role</label>
+              <label htmlFor="contact-role">{t('Role')}</label>
               <input
                 id="contact-role"
                 name="role"
                 type="text"
-                placeholder="e.g. HR Manager"
+                placeholder={t('e.g. HR Manager')}
                 defaultValue={contact?.role ?? ''}
               />
             </div>
 
             <div className="form-field">
-              <label htmlFor="contact-email">Email</label>
+              <label htmlFor="contact-email">{t('Email')}</label>
               <input
                 id="contact-email"
                 name="email"
@@ -145,7 +146,7 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
             </div>
 
             <div className="form-field">
-              <label htmlFor="contact-phone">Phone</label>
+              <label htmlFor="contact-phone">{t('Phone')}</label>
               <input
                 id="contact-phone"
                 name="phone"
@@ -157,16 +158,16 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
 
             <label className="checkbox-option">
               <input type="checkbox" name="isPrimary" defaultChecked={contact?.is_primary ?? false} />
-              Primary contact for this company
+              {t('Primary contact for this company')}
             </label>
           </div>
 
           {error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+            <button type="button" className="secondary-button" onClick={onClose}>{t('Cancel')}</button>
             <button type="submit" disabled={isSaving}>
-              {isSaving ? 'Saving...' : isEditing ? 'Save changes' : 'Add contact'}
+              {isSaving ? t('Saving...') : isEditing ? t('Save changes') : t('Add contact')}
             </button>
           </div>
         </form>
@@ -229,8 +230,8 @@ function Contacts() {
   async function deleteContacts(contactIds: number[]) {
     const message =
       contactIds.length === 1
-        ? 'Delete this contact? Their follow-ups will be deleted too.'
-        : `Delete ${contactIds.length} contacts? Their follow-ups will be deleted too.`
+        ? t('Delete this contact? Their follow-ups will be deleted too.')
+        : t('Delete {count} contacts? Their follow-ups will be deleted too.', { count: contactIds.length })
     if (!window.confirm(message)) return
 
     const problems: string[] = []
@@ -240,11 +241,11 @@ function Contacts() {
         try {
           const response = await apiFetch(`/api/contacts/${id}`, { method: 'DELETE' })
           if (!response.ok && response.status !== 404) {
-            const name = contacts.find((contact) => contact.id === id)?.name ?? `Contact ${id}`
+            const name = contacts.find((contact) => contact.id === id)?.name ?? `${t('Contact')} ${id}`
             problems.push(`${name}: ${await errorMessage(response, 'Could not delete')}`)
           }
         } catch {
-          problems.push('Could not delete. Is the API running?')
+          problems.push(t('Could not delete. Is the API running?'))
         }
       }),
     )
@@ -259,7 +260,7 @@ function Contacts() {
   useEffect(() => {
     fetchContacts()
       .then(setContacts)
-      .catch(() => setLoadError('Could not load contacts. Is the API running?'))
+      .catch(() => setLoadError(t('Could not load contacts. Is the API running?')))
       .finally(() => setIsLoading(false))
   }, [])
 
@@ -297,10 +298,10 @@ function Contacts() {
 
       <div className="page-header">
         <p className="page-description">
-          Manage the people you work with.
+          {t('Manage the people you work with.')}
         </p>
 
-        <button onClick={openAddModal}>+ Add Contact</button>
+        <button onClick={openAddModal}>{t('+ Add Contact')}</button>
       </div>
 
       <div className="page-toolbar">
@@ -308,9 +309,9 @@ function Contacts() {
           <select
             value={companyFilter}
             onChange={(event) => setCompanyFilter(event.target.value)}
-            aria-label="Filter by company"
+            aria-label={t('Filter by company')}
           >
-            <option value="all">All companies</option>
+            <option value="all">{t('All companies')}</option>
             {companies.map((company) => (
               <option key={company} value={company}>{company}</option>
             ))}
@@ -318,22 +319,22 @@ function Contacts() {
 
           <input
             type="text"
-            placeholder="Search contacts..."
+            placeholder={t('Search contacts...')}
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
-            aria-label="Search contacts"
+            aria-label={t('Search contacts')}
           />
         </div>
       </div>
 
       {selectedIds.length > 0 && (
         <div className="selection-bar">
-          <span>{selectedIds.length} selected</span>
+          <span>{t('{count} selected', { count: selectedIds.length })}</span>
           <button className="danger-button" onClick={() => deleteContacts(selectedIds)}>
-            Delete selected
+            {t('Delete selected')}
           </button>
           <button className="secondary-button" onClick={() => setSelectedIds([])}>
-            Clear
+            {t('Clear')}
           </button>
         </div>
       )}
@@ -351,14 +352,14 @@ function Contacts() {
                     if (box) box.indeterminate = someVisibleSelected && !allVisibleSelected
                   }}
                   onChange={toggleAll}
-                  aria-label="Select all contacts"
+                  aria-label={t('Select all contacts')}
                 />
               </th>
-              <th>Name</th>
-              <th>Company</th>
-              <th>Role</th>
-              <th>Contact</th>
-              <th aria-label="Actions"></th>
+              <th>{t('Name')}</th>
+              <th>{t('Company')}</th>
+              <th>{t('Role')}</th>
+              <th>{t('Contact')}</th>
+              <th aria-label={t('Actions')}></th>
             </tr>
           </thead>
 
@@ -370,7 +371,7 @@ function Contacts() {
                     type="checkbox"
                     checked={selectedIds.includes(contact.id)}
                     onChange={() => toggleOne(contact.id)}
-                    aria-label={`Select ${contact.name}`}
+                    aria-label={t('Select {name}', { name: contact.name })}
                   />
                 </td>
 
@@ -379,7 +380,7 @@ function Contacts() {
                     {contact.name}
                   </button>{' '}
                   {contact.is_primary && (
-                    <span className="status-badge status-active">Primary</span>
+                    <span className="status-badge status-active">{t('Primary')}</span>
                   )}
                 </td>
 
@@ -398,8 +399,8 @@ function Contacts() {
                   <button
                     className="icon-button"
                     onClick={() => openEditModal(contact)}
-                    aria-label={`Edit ${contact.name}`}
-                    title="Edit"
+                    aria-label={t('Edit {name}', { name: contact.name })}
+                    title={t('Edit')}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 20h9" />
@@ -409,8 +410,8 @@ function Contacts() {
                   <button
                     className="icon-button icon-button-danger"
                     onClick={() => deleteContacts([contact.id])}
-                    aria-label={`Delete ${contact.name}`}
-                    title="Delete"
+                    aria-label={t('Delete {name}', { name: contact.name })}
+                    title={t('Delete')}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M3 6h18" />
@@ -425,10 +426,10 @@ function Contacts() {
           </tbody>
         </table>
 
-        {isLoading && <p className="empty-state">Loading contacts...</p>}
+        {isLoading && <p className="empty-state">{t('Loading contacts...')}</p>}
         {loadError && <p className="empty-state">{loadError}</p>}
         {!isLoading && !loadError && visibleContacts.length === 0 && (
-          <p className="empty-state">No contacts match these filters.</p>
+          <p className="empty-state">{t('No contacts match these filters.')}</p>
         )}
       </div>
 

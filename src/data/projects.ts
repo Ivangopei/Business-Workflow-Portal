@@ -1,3 +1,4 @@
+import type { Text } from '../i18n'
 import type { TaskPriority, TaskStatus } from './tasks'
 
 export type ProjectStatus = 'active' | 'on-hold' | 'completed'
@@ -37,7 +38,7 @@ export const programLabels: Record<Program, string> = {
   eb3: 'EB-3',
 }
 
-export const projectStatusLabels: Record<ProjectStatus, string> = {
+export const projectStatusLabels: Record<ProjectStatus, Text> = {
   active: 'Active',
   'on-hold': 'On hold',
   completed: 'Completed',

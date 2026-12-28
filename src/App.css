@@ -794,6 +794,7 @@ button:hover {
 
 .page-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -1890,13 +1891,36 @@ a.view-project-button {
   font-size: 14px;
 }
 
+.language-picker {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background-color: white;
+  color: #172033;
+  font-size: 14px;
+}
+
+/* longer translations go on two lines instead of over the next column */
+.data-table .status-badge {
+  border-radius: 12px;
+  white-space: normal;
+}
+
+.sidebar .language-picker {
+  margin-top: 28px;
+  border-color: #1e3a8a;
+  background-color: #1e3a8a;
+  color: #dbeafe;
+}
+
 /* Name and sign-out button at the bottom of the sidebar */
 .sidebar-user {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 28px;
+  margin-top: 14px;
   padding: 14px;
   border-top: 1px solid #1e3a8a;
   color: #dbeafe;

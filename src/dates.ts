@@ -1,3 +1,5 @@
+import { locale } from './i18n'
+
 // "2026-10-25" -> a Date at local midnight.
 // new Date("2026-10-25") would be read as UTC and can land on the previous day.
 export function parseDate(value: string): Date {
@@ -9,7 +11,7 @@ export function parseDate(value: string): Date {
 export function formatDate(value: string): string {
   const date = parseDate(value)
   const sameYear = date.getFullYear() === new Date().getFullYear()
-  return date.toLocaleDateString('en-US', {
+  return date.toLocaleDateString(locale(), {
     month: 'short',
     day: 'numeric',
     year: sameYear ? undefined : 'numeric',
@@ -29,5 +31,5 @@ export function toTimeInput(date: Date): string {
 }
 
 export function formatTime(date: Date): string {
-  return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return date.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
 }

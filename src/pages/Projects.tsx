@@ -5,6 +5,7 @@ import FormModal from '../components/FormModal'
 import RowActions from '../components/RowActions'
 import { programLabels, projectStatusLabels } from '../data/projects'
 import type { Project } from '../data/projects'
+import { t } from '../i18n'
 
 type ClientOption = { id: number; name: string }
 
@@ -22,7 +23,7 @@ function ProjectModal({ project, onClose, onSaved }: ProjectModalProps) {
   useEffect(() => {
     getData<ClientOption[]>('/api/clients')
       .then(setClients)
-      .catch(() => setLoadError('Could not load clients.'))
+      .catch(() => setLoadError(t('Could not load clients.')))
   }, [])
 
   async function handleSave(form: FormData) {
@@ -39,19 +40,19 @@ function ProjectModal({ project, onClose, onSaved }: ProjectModalProps) {
 
   return (
     <FormModal
-      title={project ? 'Edit project' : 'New project'}
-      saveLabel={project ? 'Save changes' : 'Create project'}
+      title={project ? t('Edit project') : t('New project')}
+      saveLabel={project ? t('Save changes') : t('Create project')}
       loadError={loadError}
       onClose={onClose}
       onSave={handleSave}
     >
       <div className="form-field">
-        <label htmlFor="project-name">Project name</label>
+        <label htmlFor="project-name">{t('Project name')}</label>
         <input
           id="project-name"
           name="name"
           type="text"
-          placeholder="e.g. ABC Manufacturing H-2B 2027"
+          placeholder={t('e.g. ABC Manufacturing H-2B 2027')}
           defaultValue={project?.name}
           required
           autoFocus
@@ -59,9 +60,9 @@ function ProjectModal({ project, onClose, onSaved }: ProjectModalProps) {
       </div>
 
       <div className="form-field">
-        <label htmlFor="project-client">Client</label>
+        <label htmlFor="project-client">{t('Client')}</label>
         <select id="project-client" value={clientId} onChange={(event) => setClientId(event.target.value)} required>
-          <option value="" disabled>Pick a client</option>
+          <option value="" disabled>{t('Pick a client')}</option>
           {clients.map((client) => (
             <option value={client.id} key={client.id}>{client.name}</option>
           ))}
@@ -70,7 +71,7 @@ function ProjectModal({ project, onClose, onSaved }: ProjectModalProps) {
 
       <div className="form-row">
         <div className="form-field">
-          <label htmlFor="project-program">Program</label>
+          <label htmlFor="project-program">{t('Program')}</label>
           <select id="project-program" name="program" defaultValue={project?.program ?? 'h2b'}>
             <option value="h2a">H-2A</option>
             <option value="h2b">H-2B</option>
@@ -79,11 +80,11 @@ function ProjectModal({ project, onClose, onSaved }: ProjectModalProps) {
         </div>
 
         <div className="form-field">
-          <label htmlFor="project-status">Status</label>
+          <label htmlFor="project-status">{t('Status')}</label>
           <select id="project-status" name="status" defaultValue={project?.status ?? 'active'}>
-            <option value="active">Active</option>
-            <option value="on-hold">On hold</option>
-            <option value="completed">Completed</option>
+            <option value="active">{t('Active')}</option>
+            <option value="on-hold">{t('On hold')}</option>
+            <option value="completed">{t('Completed')}</option>
           </select>
         </div>
       </div>
@@ -101,7 +102,7 @@ function Projects() {
   useEffect(() => {
     getData<Project[]>('/api/projects')
       .then(setProjects)
-      .catch(() => setLoadError('Could not load projects.'))
+      .catch(() => setLoadError(t('Could not load projects.')))
       .finally(() => setIsLoading(false))
   }, [])
 
@@ -115,12 +116,12 @@ function Projects() {
   }
 
   async function handleDelete(project: Project) {
-    if (!window.confirm(`Delete ${project.name}? Its tasks stay with ${project.client}.`)) return
+    if (!window.confirm(t('Delete {name}? Its tasks stay with {client}.', { name: project.name, client: project.client }))) return
     try {
       await sendData('DELETE', `/api/projects/${project.id}`)
       await reload()
     } catch {
-      window.alert('Could not delete the project. Refresh the page and try again.')
+      window.alert(t('Could not delete the project. Refresh the page and try again.'))
     }
   }
 
@@ -129,16 +130,16 @@ function Projects() {
 
       <div className="page-header">
         <p className="page-description">
-          Manage ongoing work and projects.
+          {t('Manage ongoing work and projects.')}
         </p>
 
-        <button onClick={() => openModal(null)}>+ New Project</button>
+        <button onClick={() => openModal(null)}>{t('+ New Project')}</button>
       </div>
 
-      {isLoading && <p className="empty-state">Loading projects...</p>}
+      {isLoading && <p className="empty-state">{t('Loading projects...')}</p>}
       {loadError && <p className="empty-state">{loadError}</p>}
       {!isLoading && !loadError && projects.length === 0 && (
-        <p className="empty-state">No projects yet.</p>
+        <p className="empty-state">{t('No projects yet.')}</p>
       )}
 
       <div className="projects-grid">
@@ -157,30 +158,30 @@ function Projects() {
               </div>
 
               <span className={`project-status project-status-${project.status}`}>
-                {projectStatusLabels[project.status]}
+                {t(projectStatusLabels[project.status])}
               </span>
             </div>
 
             <div className="project-stats">
               <div>
                 <span className="project-stat-number">{project.total_tasks}</span>
-                <span className="project-stat-label">Tasks</span>
+                <span className="project-stat-label">{t('Tasks')}</span>
               </div>
 
               <div>
                 <span className="project-stat-number">{project.completed}</span>
-                <span className="project-stat-label">Completed</span>
+                <span className="project-stat-label">{t('Completed')}</span>
               </div>
 
               <div>
                 <span className="project-stat-number">{project.waiting}</span>
-                <span className="project-stat-label">Waiting</span>
+                <span className="project-stat-label">{t('Waiting')}</span>
               </div>
             </div>
 
             <div className="project-progress">
               <div className="project-progress-header">
-                <span>Progress</span>
+                <span>{t('Progress')}</span>
                 <span>{project.progress}%</span>
               </div>
 
@@ -199,7 +200,7 @@ function Projects() {
               </div>
 
               <Link className="view-project-button" to={`/projects/${project.id}`}>
-                View Project
+                {t('View Project')}
               </Link>
             </div>
 

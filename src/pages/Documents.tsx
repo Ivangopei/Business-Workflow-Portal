@@ -6,6 +6,8 @@ import FormModal from '../components/FormModal'
 import RowActions from '../components/RowActions'
 import type { Settings } from '../data/settings'
 import { formatDate } from '../dates'
+import { fromApi, t } from '../i18n'
+import type { Text } from '../i18n'
 
 type DocumentStatus = 'received' | 'waiting' | 'missing' | 'expiring'
 
@@ -26,7 +28,7 @@ type ClientDocument = {
 
 type ClientOption = { id: number; name: string }
 
-const statusLabels: Record<DocumentStatus, string> = {
+const statusLabels: Record<DocumentStatus, Text> = {
   received: 'Received',
   waiting: 'Waiting on client',
   missing: 'Missing',
@@ -35,7 +37,7 @@ const statusLabels: Record<DocumentStatus, string> = {
 
 const statusTabs: (DocumentStatus | 'all')[] = ['all', 'received', 'waiting', 'missing', 'expiring']
 
-const categories = ['Contract', 'Form', 'License', 'Insurance', 'Tax', 'Report', 'ID', 'Other']
+const categories: Text[] = ['Contract', 'Form', 'License', 'Insurance', 'Tax', 'Report', 'ID', 'Other']
 
 function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -58,7 +60,7 @@ function FileCell({ document, uploadsOn, onChanged }: FileCellProps) {
     try {
       await action()
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Something went wrong. Try again.')
+      window.alert(err instanceof Error ? err.message : t('Something went wrong. Try again.'))
     }
     setIsBusy(false)
   }
@@ -78,20 +80,20 @@ function FileCell({ document, uploadsOn, onChanged }: FileCellProps) {
   }
 
   async function handleRemove() {
-    if (!window.confirm(`Remove the file ${document.file_name}? The document stays in the list.`)) return
+    if (!window.confirm(t('Remove the file {name}? The document stays in the list.', { name: document.file_name ?? '' }))) return
     await run(async () => {
       await sendData('DELETE', `/api/documents/${document.id}/file`)
       await onChanged()
     })
   }
 
-  if (isBusy) return <span className="document-category">Working...</span>
+  if (isBusy) return <span className="document-category">{t('Working...')}</span>
   if (!uploadsOn && !document.file_name) return <>—</>
 
   return (
     <div className="file-cell">
       {document.file_name && (
-        <button className="link-button" onClick={() => run(download)} title="Download">
+        <button className="link-button" onClick={() => run(download)} title={t('Download')}>
           {document.file_name}
         </button>
       )}
@@ -101,14 +103,14 @@ function FileCell({ document, uploadsOn, onChanged }: FileCellProps) {
           <button
             className="text-button"
             onClick={() => picker.current?.click()}
-            aria-label={`${document.file_name ? 'Replace' : 'Upload'} file for ${document.name}`}
+            aria-label={t(document.file_name ? 'Replace file for {name}' : 'Upload file for {name}', { name: document.name })}
           >
-            {document.file_name ? 'Replace' : 'Upload file'}
+            {document.file_name ? t('Replace') : t('Upload file')}
           </button>
         )}
         {document.file_name && (
-          <button className="text-button" onClick={handleRemove} aria-label={`Remove file from ${document.name}`}>
-            Remove
+          <button className="text-button" onClick={handleRemove} aria-label={t('Remove file from {name}', { name: document.name })}>
+            {t('Remove')}
           </button>
         )}
       </div>
@@ -131,7 +133,7 @@ function DocumentModal({ document, onClose, onSaved }: DocumentModalProps) {
   useEffect(() => {
     getData<ClientOption[]>('/api/clients')
       .then(setClients)
-      .catch(() => setLoadError('Could not load clients.'))
+      .catch(() => setLoadError(t('Could not load clients.')))
   }, [])
 
   async function handleSave(form: FormData) {
@@ -152,19 +154,19 @@ function DocumentModal({ document, onClose, onSaved }: DocumentModalProps) {
 
   return (
     <FormModal
-      title={document ? 'Edit document' : 'Add document'}
-      saveLabel={document ? 'Save changes' : 'Add document'}
+      title={document ? t('Edit document') : t('Add document')}
+      saveLabel={document ? t('Save changes') : t('Add document')}
       loadError={loadError}
       onClose={onClose}
       onSave={handleSave}
     >
       <div className="form-field">
-        <label htmlFor="document-name">Document</label>
+        <label htmlFor="document-name">{t('Document')}</label>
         <input
           id="document-name"
           name="name"
           type="text"
-          placeholder="e.g. Service agreement"
+          placeholder={t('e.g. Service agreement')}
           defaultValue={document?.name}
           required
           autoFocus
@@ -172,9 +174,9 @@ function DocumentModal({ document, onClose, onSaved }: DocumentModalProps) {
       </div>
 
       <div className="form-field">
-        <label htmlFor="document-client">Client</label>
+        <label htmlFor="document-client">{t('Client')}</label>
         <select id="document-client" value={clientId} onChange={(event) => setClientId(event.target.value)} required>
-          <option value="" disabled>Pick a client</option>
+          <option value="" disabled>{t('Pick a client')}</option>
           {clients.map((client) => (
             <option value={client.id} key={client.id}>{client.name}</option>
           ))}
@@ -183,26 +185,26 @@ function DocumentModal({ document, onClose, onSaved }: DocumentModalProps) {
 
       <div className="form-row">
         <div className="form-field">
-          <label htmlFor="document-category">Category</label>
+          <label htmlFor="document-category">{t('Category')}</label>
           <select id="document-category" name="category" defaultValue={document?.category ?? 'Form'}>
             {categories.map((category) => (
-              <option key={category}>{category}</option>
+              <option value={category} key={category}>{t(category)}</option>
             ))}
           </select>
         </div>
 
         <div className="form-field">
-          <label htmlFor="document-status">Status</label>
+          <label htmlFor="document-status">{t('Status')}</label>
           <select id="document-status" name="status" defaultValue={status ?? 'waiting'}>
-            <option value="waiting">Waiting on client</option>
-            <option value="missing">Missing</option>
-            <option value="received">Received</option>
+            <option value="waiting">{t('Waiting on client')}</option>
+            <option value="missing">{t('Missing')}</option>
+            <option value="received">{t('Received')}</option>
           </select>
         </div>
       </div>
 
       <div className="form-field">
-        <label htmlFor="document-expires">Expires (optional)</label>
+        <label htmlFor="document-expires">{t('Expires (optional)')}</label>
         <input id="document-expires" name="expires" type="date" defaultValue={document?.expires_on ?? ''} />
       </div>
     </FormModal>
@@ -222,7 +224,7 @@ function Documents({ settings }: { settings: Settings }) {
   useEffect(() => {
     getData<ClientDocument[]>('/api/documents')
       .then(setDocuments)
-      .catch(() => setLoadError('Could not load documents.'))
+      .catch(() => setLoadError(t('Could not load documents.')))
       .finally(() => setIsLoading(false))
   }, [])
 
@@ -236,12 +238,12 @@ function Documents({ settings }: { settings: Settings }) {
   }
 
   async function handleDelete(document: ClientDocument) {
-    if (!window.confirm(`Delete ${document.name} for ${document.client}?`)) return
+    if (!window.confirm(t('Delete {name} for {client}?', { name: document.name, client: document.client }))) return
     try {
       await sendData('DELETE', `/api/documents/${document.id}`)
       await reload()
     } catch {
-      window.alert('Could not delete the document. Refresh the page and try again.')
+      window.alert(t('Could not delete the document. Refresh the page and try again.'))
     }
   }
 
@@ -249,7 +251,7 @@ function Documents({ settings }: { settings: Settings }) {
   const visible = documents.filter(
     (doc) =>
       (statusFilter === 'all' || doc.status === statusFilter) &&
-      [doc.name, doc.category, doc.client].some((text) => text.toLowerCase().includes(search)),
+      [doc.name, doc.category, fromApi(doc.category), doc.client].some((text) => text.toLowerCase().includes(search)),
   )
 
   // each client once, in the order the API sends them
@@ -260,11 +262,11 @@ function Documents({ settings }: { settings: Settings }) {
 
       <div className="page-header">
         <p className="page-description">
-          Paperwork for every client, and what's still missing.
-          {!settings.uploads_on && ' File uploads aren\'t set up yet.'}
+          {t("Paperwork for every client, and what's still missing.")}
+          {!settings.uploads_on && ` ${t("File uploads aren't set up yet.")}`}
         </p>
 
-        <button onClick={() => openModal(null)}>+ Add Document</button>
+        <button onClick={() => openModal(null)}>{t('+ Add Document')}</button>
       </div>
 
       <div className="page-toolbar">
@@ -275,24 +277,24 @@ function Documents({ settings }: { settings: Settings }) {
               className={statusFilter === status ? 'status-tab active' : 'status-tab'}
               onClick={() => setStatusFilter(status)}
             >
-              {status === 'all' ? 'All' : statusLabels[status]}
+              {t(status === 'all' ? 'All' : statusLabels[status])}
             </button>
           ))}
         </div>
 
         <input
           type="text"
-          placeholder="Search documents..."
+          placeholder={t('Search documents...')}
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
-          aria-label="Search documents"
+          aria-label={t('Search documents')}
         />
       </div>
 
-      {isLoading && <p className="empty-state">Loading documents...</p>}
+      {isLoading && <p className="empty-state">{t('Loading documents...')}</p>}
       {loadError && <p className="empty-state">{loadError}</p>}
       {!isLoading && !loadError && visible.length === 0 && (
-        <p className="empty-state">No documents to show.</p>
+        <p className="empty-state">{t('No documents to show.')}</p>
       )}
 
       {clientIds.map((clientId) => {
@@ -304,7 +306,7 @@ function Documents({ settings }: { settings: Settings }) {
               <h3>{clientDocs[0].client}</h3>
 
               <span className="document-group-count">
-                {clientDocs.length} {clientDocs.length === 1 ? 'document' : 'documents'}
+                {t('{count} documents', { count: clientDocs.length })}
               </span>
             </div>
 
@@ -312,12 +314,12 @@ function Documents({ settings }: { settings: Settings }) {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Document</th>
-                    <th>File</th>
-                    <th>Status</th>
-                    <th>Requested / received</th>
-                    <th>Expires</th>
-                    <th aria-label="Actions"></th>
+                    <th>{t('Document')}</th>
+                    <th>{t('File')}</th>
+                    <th>{t('Status')}</th>
+                    <th>{t('Requested / received')}</th>
+                    <th>{t('Expires')}</th>
+                    <th aria-label={t('Actions')}></th>
                   </tr>
                 </thead>
 
@@ -326,7 +328,7 @@ function Documents({ settings }: { settings: Settings }) {
                     <tr key={doc.id}>
                       <td>
                         <div className="document-name">{doc.name}</div>
-                        <div className="document-category">{doc.category}</div>
+                        <div className="document-category">{fromApi(doc.category)}</div>
                       </td>
 
                       <td>
@@ -335,14 +337,14 @@ function Documents({ settings }: { settings: Settings }) {
 
                       <td>
                         <span className={`status-badge status-${doc.status}`}>
-                          {statusLabels[doc.status]}
+                          {t(statusLabels[doc.status])}
                         </span>
                       </td>
 
                       <td>
                         {doc.received_on
-                          ? `Received ${formatDate(doc.received_on)}`
-                          : doc.requested_on && `Requested ${formatDate(doc.requested_on)}`}
+                          ? t('Received {date}', { date: formatDate(doc.received_on) })
+                          : doc.requested_on && t('Requested {date}', { date: formatDate(doc.requested_on) })}
                       </td>
 
                       <td>{doc.expires_on ? formatDate(doc.expires_on) : '—'}</td>

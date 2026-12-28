@@ -37,6 +37,12 @@ You need Node 22+, Python 3.12+ and PostgreSQL.
 
 To reset a password, run `python -m app.create_user` again with the same email.
 
+## Languages
+
+Atlas can be shown in English, Russian, Ukrainian and German. Pick one in the sidebar or on the sign-in page; each browser remembers its own choice. News articles and what people type in stay as they were written.
+
+The texts are in `src/i18n`, with the English text as the key. To add one, use `t('New text')` in a page and add it to `ru.ts`, `uk.ts` and `de.ts`. The build stops if one is missing.
+
 ## File uploads
 
 Files are kept in a private Amazon S3 bucket. Without one, everything else works and uploads stay off.

@@ -3,8 +3,10 @@ import type { FormEvent } from 'react'
 import { sendData } from '../api'
 import type { User } from '../api'
 import type { Settings as SettingsData } from '../data/settings'
+import { t } from '../i18n'
+import type { Text } from '../i18n'
 
-const timezones = [
+const timezones: { value: string; label: Text }[] = [
   { value: 'America/New_York', label: 'Eastern Time (ET)' },
   { value: 'America/Chicago', label: 'Central Time (CT)' },
   { value: 'America/Denver', label: 'Mountain Time (MT)' },
@@ -45,9 +47,9 @@ function Settings({ user, settings, onSaved }: SettingsProps) {
       const name = String(form.get('name')).trim()
       if (name !== user.name) await sendData('PUT', '/api/auth/me', { name })
       await onSaved()
-      setMessage('Saved.')
+      setMessage(t('Saved.'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save')
+      setError(err instanceof Error ? err.message : t('Could not save'))
     }
     setIsSaving(false)
   }
@@ -57,33 +59,33 @@ function Settings({ user, settings, onSaved }: SettingsProps) {
 
       <div className="page-header">
         <p className="page-description">
-          Your profile, business details, and how Atlas works for you.
+          {t('Your profile, business details, and how Atlas works for you.')}
         </p>
       </div>
 
       <section className="settings-card">
         <div className="settings-card-info">
-          <h3>Profile</h3>
-          <p>Your name appears in the activity history.</p>
+          <h3>{t('Profile')}</h3>
+          <p>{t('Your name appears in the activity history.')}</p>
         </div>
 
         <div className="settings-fields">
           <div className="form-field">
-            <label htmlFor="full-name">Name</label>
+            <label htmlFor="full-name">{t('Name')}</label>
             <input
               id="full-name"
               name="name"
               type="text"
               maxLength={100}
               pattern=".*\S.*"
-              title="Type a name"
+              title={t('Type a name')}
               defaultValue={user.name}
               required
             />
           </div>
 
           <div className="form-field">
-            <label htmlFor="email">Email (used to sign in)</label>
+            <label htmlFor="email">{t('Email (used to sign in)')}</label>
             <input id="email" type="email" value={user.email} disabled />
           </div>
         </div>
@@ -91,36 +93,36 @@ function Settings({ user, settings, onSaved }: SettingsProps) {
 
       <section className="settings-card">
         <div className="settings-card-info">
-          <h3>Business</h3>
-          <p>Shared by everyone who uses Atlas. The time zone decides when something is due today or overdue.</p>
+          <h3>{t('Business')}</h3>
+          <p>{t('Shared by everyone who uses Atlas. The time zone decides when something is due today or overdue.')}</p>
         </div>
 
         <div className="settings-fields">
           <div className="form-field">
-            <label htmlFor="company">Company name</label>
+            <label htmlFor="company">{t('Company name')}</label>
             <input id="company" name="company" type="text" maxLength={200} defaultValue={settings.company_name} />
           </div>
 
           <div className="form-field">
-            <label htmlFor="timezone">Time zone</label>
+            <label htmlFor="timezone">{t('Time zone')}</label>
             <select id="timezone" name="timezone" defaultValue={settings.timezone ?? ''}>
-              <option value="">Same as the server</option>
+              <option value="">{t('Same as the server')}</option>
               {timezones.map((zone) => (
-                <option value={zone.value} key={zone.value}>{zone.label}</option>
+                <option value={zone.value} key={zone.value}>{t(zone.label)}</option>
               ))}
             </select>
           </div>
 
           <div className="form-field">
-            <label htmlFor="hours-start">Business hours</label>
+            <label htmlFor="hours-start">{t('Business hours')}</label>
             <div className="form-inline">
               <input id="hours-start" name="hours-start" type="time" defaultValue={settings.hours_start} required />
-              <span>to</span>
+              <span>{t('to')}</span>
               <input
                 name="hours-end"
                 type="time"
                 defaultValue={settings.hours_end}
-                aria-label="Business hours end"
+                aria-label={t('Business hours end')}
                 required
               />
             </div>
@@ -130,31 +132,31 @@ function Settings({ user, settings, onSaved }: SettingsProps) {
 
       <section className="settings-card">
         <div className="settings-card-info">
-          <h3>Workflow defaults</h3>
-          <p>Starting values for new tasks and follow-ups.</p>
+          <h3>{t('Workflow defaults')}</h3>
+          <p>{t('Starting values for new tasks and follow-ups.')}</p>
         </div>
 
         <div className="settings-fields">
           <div className="form-field">
-            <label htmlFor="default-priority">Default task priority</label>
+            <label htmlFor="default-priority">{t('Default task priority')}</label>
             <select id="default-priority" name="priority" defaultValue={settings.default_priority}>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
+              <option value="high">{t('High')}</option>
+              <option value="medium">{t('Medium')}</option>
+              <option value="low">{t('Low')}</option>
             </select>
           </div>
 
           <div className="form-field">
-            <label htmlFor="default-method">Default follow-up method</label>
+            <label htmlFor="default-method">{t('Default follow-up method')}</label>
             <select id="default-method" name="method" defaultValue={settings.default_method}>
-              <option value="call">Call</option>
-              <option value="email">Email</option>
-              <option value="meeting">Meeting</option>
+              <option value="call">{t('Call')}</option>
+              <option value="email">{t('Email')}</option>
+              <option value="meeting">{t('Meeting')}</option>
             </select>
           </div>
 
           <div className="form-field">
-            <label htmlFor="waiting-days">Suggest a follow-up when a task has been waiting for</label>
+            <label htmlFor="waiting-days">{t('Suggest a follow-up when a task has been waiting for')}</label>
             <div className="form-inline">
               <input
                 id="waiting-days"
@@ -166,7 +168,7 @@ function Settings({ user, settings, onSaved }: SettingsProps) {
                 className="input-short"
                 required
               />
-              <span>days</span>
+              <span>{t('days')}</span>
             </div>
           </div>
         </div>
@@ -176,7 +178,7 @@ function Settings({ user, settings, onSaved }: SettingsProps) {
 
       <div className="settings-actions">
         {message && <span role="status">{message}</span>}
-        <button type="submit" disabled={isSaving}>{isSaving ? 'Saving...' : 'Save changes'}</button>
+        <button type="submit" disabled={isSaving}>{isSaving ? t('Saving...') : t('Save changes')}</button>
       </div>
 
     </form>

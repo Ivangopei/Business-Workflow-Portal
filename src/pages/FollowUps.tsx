@@ -6,15 +6,17 @@ import RowActions from '../components/RowActions'
 import type { FollowUp, FollowUpGroup, FollowUpMethod } from '../data/followUps'
 import type { Settings } from '../data/settings'
 import { formatDate, formatTime, toDateInput, toTimeInput } from '../dates'
+import { t } from '../i18n'
+import type { Text } from '../i18n'
 
-const upcomingGroups: { key: FollowUpGroup; label: string }[] = [
+const upcomingGroups: { key: FollowUpGroup; label: Text }[] = [
   { key: 'overdue', label: 'Overdue' },
   { key: 'today', label: 'Today' },
   { key: 'this-week', label: 'This week' },
   { key: 'later', label: 'Later' },
 ]
 
-const methodLabels: Record<FollowUpMethod, string> = {
+const methodLabels: Record<FollowUpMethod, Text> = {
   call: 'Call',
   email: 'Email',
   meeting: 'Meeting',
@@ -48,7 +50,7 @@ function FollowUpModal({ followUp, suggestion, settings, onClose, onSaved }: Fol
   useEffect(() => {
     getData<ContactOption[]>('/api/contacts')
       .then(setContacts)
-      .catch(() => setLoadError('Could not load contacts.'))
+      .catch(() => setLoadError(t('Could not load contacts.')))
   }, [])
 
   async function handleSave(form: FormData) {
@@ -66,19 +68,19 @@ function FollowUpModal({ followUp, suggestion, settings, onClose, onSaved }: Fol
 
   return (
     <FormModal
-      title={followUp ? 'Edit follow-up' : 'New follow-up'}
-      saveLabel={followUp ? 'Save changes' : 'Add follow-up'}
+      title={followUp ? t('Edit follow-up') : t('New follow-up')}
+      saveLabel={followUp ? t('Save changes') : t('Add follow-up')}
       loadError={loadError}
       onClose={onClose}
       onSave={handleSave}
     >
       <div className="form-field">
-        <label htmlFor="followup-subject">What is it about?</label>
+        <label htmlFor="followup-subject">{t('What is it about?')}</label>
         <input
           id="followup-subject"
           name="subject"
           type="text"
-          placeholder="e.g. Check on signed job descriptions"
+          placeholder={t('e.g. Check on signed job descriptions')}
           defaultValue={followUp?.subject ?? suggestion.subject}
           required
           autoFocus
@@ -86,9 +88,9 @@ function FollowUpModal({ followUp, suggestion, settings, onClose, onSaved }: Fol
       </div>
 
       <div className="form-field">
-        <label htmlFor="followup-contact">Person</label>
+        <label htmlFor="followup-contact">{t('Person')}</label>
         <select id="followup-contact" value={contactId} onChange={(event) => setContactId(event.target.value)} required>
-          <option value="" disabled>Pick a contact</option>
+          <option value="" disabled>{t('Pick a contact')}</option>
           {contacts.map((contact) => (
             <option value={contact.id} key={contact.id}>{contact.name}, {contact.company}</option>
           ))}
@@ -96,27 +98,27 @@ function FollowUpModal({ followUp, suggestion, settings, onClose, onSaved }: Fol
       </div>
 
       <div className="form-field">
-        <label htmlFor="followup-method">How</label>
+        <label htmlFor="followup-method">{t('How')}</label>
         <select id="followup-method" name="method" defaultValue={followUp?.method ?? settings.default_method}>
-          <option value="call">Call</option>
-          <option value="email">Email</option>
-          <option value="meeting">Meeting</option>
+          <option value="call">{t('Call')}</option>
+          <option value="email">{t('Email')}</option>
+          <option value="meeting">{t('Meeting')}</option>
         </select>
       </div>
 
       <div className="form-row">
         <div className="form-field">
-          <label htmlFor="followup-date">Date</label>
+          <label htmlFor="followup-date">{t('Date')}</label>
           <input id="followup-date" name="date" type="date" defaultValue={due ? toDateInput(due) : ''} required />
         </div>
 
         <div className="form-field">
-          <label htmlFor="followup-time">Time</label>
+          <label htmlFor="followup-time">{t('Time')}</label>
           <input id="followup-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} required />
         </div>
       </div>
 
-      {isOutsideHours && <p className="form-hint">This is outside your business hours.</p>}
+      {isOutsideHours && <p className="form-hint">{t('This is outside your business hours.')}</p>}
     </FormModal>
   )
 }
@@ -134,7 +136,7 @@ function FollowUps({ settings }: { settings: Settings }) {
   useEffect(() => {
     getData<FollowUp[]>('/api/followups')
       .then(setFollowUps)
-      .catch(() => setLoadError('Could not load follow-ups.'))
+      .catch(() => setLoadError(t('Could not load follow-ups.')))
       .finally(() => setIsLoading(false))
   }, [])
 
@@ -157,17 +159,17 @@ function FollowUps({ settings }: { settings: Settings }) {
       await sendData('PUT', `/api/followups/${followUp.id}/done`, { done })
       await reload()
     } catch {
-      window.alert('Could not update the follow-up. Refresh the page and try again.')
+      window.alert(t('Could not update the follow-up. Refresh the page and try again.'))
     }
   }
 
   async function handleDelete(followUp: FollowUp) {
-    if (!window.confirm(`Delete "${followUp.subject}"?`)) return
+    if (!window.confirm(t('Delete "{name}"?', { name: followUp.subject }))) return
     try {
       await sendData('DELETE', `/api/followups/${followUp.id}`)
       await reload()
     } catch {
-      window.alert('Could not delete the follow-up. Refresh the page and try again.')
+      window.alert(t('Could not delete the follow-up. Refresh the page and try again.'))
     }
   }
 
@@ -176,8 +178,8 @@ function FollowUps({ settings }: { settings: Settings }) {
     [item.subject, item.contact, item.company].some((text) => text.toLowerCase().includes(search)),
   )
 
-  const groups = showCompleted
-    ? [{ key: 'completed' as FollowUpGroup, label: 'Completed' }]
+  const groups: typeof upcomingGroups = showCompleted
+    ? [{ key: 'completed', label: 'Completed' }]
     : upcomingGroups
   const visible = matches.filter((item) => (item.due_group === 'completed') === showCompleted)
 
@@ -186,35 +188,35 @@ function FollowUps({ settings }: { settings: Settings }) {
 
       <div className="page-header">
         <p className="page-description">
-          People you need to get back to, sorted by when.
+          {t('People you need to get back to, sorted by when.')}
         </p>
 
-        <button onClick={() => openModal(null)}>+ New Follow-up</button>
+        <button onClick={() => openModal(null)}>{t('+ New Follow-up')}</button>
       </div>
 
       <div className="page-toolbar">
         <div className="status-tabs">
           <button className={showCompleted ? 'status-tab' : 'status-tab active'} onClick={() => setShowCompleted(false)}>
-            Upcoming
+            {t('Upcoming')}
           </button>
           <button className={showCompleted ? 'status-tab active' : 'status-tab'} onClick={() => setShowCompleted(true)}>
-            Completed
+            {t('Completed')}
           </button>
         </div>
 
         <input
           type="text"
-          placeholder="Search follow-ups..."
+          placeholder={t('Search follow-ups...')}
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
-          aria-label="Search follow-ups"
+          aria-label={t('Search follow-ups')}
         />
       </div>
 
-      {isLoading && <p className="empty-state">Loading follow-ups...</p>}
+      {isLoading && <p className="empty-state">{t('Loading follow-ups...')}</p>}
       {loadError && <p className="empty-state">{loadError}</p>}
       {!isLoading && !loadError && visible.length === 0 && (
-        <p className="empty-state">No follow-ups to show.</p>
+        <p className="empty-state">{t('No follow-ups to show.')}</p>
       )}
 
       {groups.map((group) => {
@@ -224,7 +226,7 @@ function FollowUps({ settings }: { settings: Settings }) {
         return (
           <section className={`followup-group group-${group.key}`} key={group.key}>
             <h3 className="followup-group-title">
-              {group.label}
+              {t(group.label)}
               <span className="followup-count">{items.length}</span>
             </h3>
 
@@ -232,7 +234,7 @@ function FollowUps({ settings }: { settings: Settings }) {
               {items.map((item) => (
                 <div className="followup-row" key={item.id}>
                   <span className={`method-pill method-${item.method}`}>
-                    {methodLabels[item.method]}
+                    {t(methodLabels[item.method])}
                   </span>
 
                   <div>
@@ -245,13 +247,15 @@ function FollowUps({ settings }: { settings: Settings }) {
                   <div className="followup-timing">
                     <div className="followup-due">{formatDue(item)}</div>
                     <div className="followup-last">
-                      Last contact {item.last_contacted_on ? formatDate(item.last_contacted_on) : 'never'}
+                      {item.last_contacted_on
+                        ? t('Last contact {date}', { date: formatDate(item.last_contacted_on) })
+                        : t('Last contact never')}
                     </div>
                   </div>
 
                   <div className="followup-actions">
                     <button className="secondary-button" onClick={() => setDone(item, !showCompleted)}>
-                      {showCompleted ? 'Undo' : 'Mark done'}
+                      {showCompleted ? t('Undo') : t('Mark done')}
                     </button>
                     <RowActions
                       name={item.subject}
