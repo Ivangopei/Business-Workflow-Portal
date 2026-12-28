@@ -27,3 +27,6 @@ dist-ssr
 .venv/
 .env
 __pycache__/
+
+# Vercel
+.vercel

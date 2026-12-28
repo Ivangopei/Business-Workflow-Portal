@@ -17,5 +17,8 @@ def get_connection():
     row_factory=dict_row makes every row come back as a dictionary,
     like {"id": 1, "title": "..."}, instead of a plain tuple.
     """
-    options = f"-c timezone={BUSINESS_TIMEZONE}" if BUSINESS_TIMEZONE else None
-    return psycopg.connect(DATABASE_URL, row_factory=dict_row, options=options)
+    conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    if BUSINESS_TIMEZONE:
+        # only for this transaction, because hosted databases share connections
+        conn.execute("SELECT set_config('timezone', %s, true)", (BUSINESS_TIMEZONE,))
+    return conn

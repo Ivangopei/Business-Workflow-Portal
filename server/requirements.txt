@@ -1,5 +1,5 @@
-fastapi
-uvicorn[standard]
-psycopg[binary]
-python-dotenv
-argon2-cffi
+fastapi==0.169.1
+uvicorn[standard]==0.58.0
+psycopg[binary]==3.3.11
+python-dotenv==1.2.5
+argon2-cffi==25.1.0

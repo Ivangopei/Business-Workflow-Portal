@@ -87,3 +87,12 @@ def test_unknown_ids(user):
         assert user.delete(f"/api/{page}/99999").status_code == 404
     form = {"client_id": 99999, "name": "X", "program": "h2a"}
     assert user.post("/api/projects", json=form).status_code == 400
+
+
+def test_business_timezone(monkeypatch):
+    from app import db
+
+    for zone in ("Asia/Tokyo", "America/Chicago"):
+        monkeypatch.setattr(db, "BUSINESS_TIMEZONE", zone)
+        with db.get_connection() as conn:
+            assert conn.execute("SELECT current_setting('timezone') AS zone").fetchone()["zone"] == zone
