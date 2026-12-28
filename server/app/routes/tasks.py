@@ -22,6 +22,7 @@ def list_tasks():
             t.client_id,
             t.project_id,
             t.waiting_on_contact_id,
+            CURRENT_DATE - t.waiting_since AS waiting_days,
             c.name  AS client,
             p.name  AS project,
             ct.name AS waiting_on,

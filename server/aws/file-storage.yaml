@@ -1,0 +1,79 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Private bucket for the files clients send, and a user that can only reach that bucket.
+
+Parameters:
+  WebsiteAddress:
+    Type: String
+    Default: http://localhost:5173
+    AllowedPattern: "https?://[^/*]+"
+    Description: Where Atlas is opened, without a / at the end. Only this site can upload from a browser.
+
+Resources:
+  Files:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain # deleting this setup never deletes client files
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [POST]
+            AllowedOrigins: [!Ref WebsiteAddress]
+            AllowedHeaders: ["*"]
+      LifecycleConfiguration:
+        Rules:
+          - Id: delete-unfinished-uploads
+            Status: Enabled
+            Prefix: incoming/
+            ExpirationInDays: 1
+
+  FilesPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Files
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OnlyEncryptedConnections
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Files.Arn, !Sub "${Files.Arn}/*"]
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  # atlas signs in to aws as this user. it can't list the bucket or touch anything else.
+  AtlasUser:
+    Type: AWS::IAM::User
+    Properties:
+      Policies:
+        - PolicyName: atlas-files
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "${Files.Arn}/*"
+
+Outputs:
+  BucketName:
+    Value: !Ref Files
+    Description: Goes in S3_BUCKET
+  Region:
+    Value: !Ref AWS::Region
+    Description: Goes in S3_REGION
+  UserName:
+    Value: !Ref AtlasUser
+    Description: Create an access key for this user, for S3_KEY_ID and S3_SECRET_KEY

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { getData, sendData } from '../api'
 import FormModal from '../components/FormModal'
 import RowActions from '../components/RowActions'
 import type { FollowUp, FollowUpGroup, FollowUpMethod } from '../data/followUps'
+import type { Settings } from '../data/settings'
 import { formatDate, formatTime, toDateInput, toTimeInput } from '../dates'
 
 const upcomingGroups: { key: FollowUpGroup; label: string }[] = [
@@ -29,15 +31,19 @@ type ContactOption = { id: number; name: string; company: string }
 
 type FollowUpModalProps = {
   followUp: FollowUp | null // null = adding a new follow-up
+  suggestion: { contactId: string; subject: string } // fills in a new follow-up, from the dashboard
+  settings: Settings
   onClose: () => void
   onSaved: () => Promise<void>
 }
 
-function FollowUpModal({ followUp, onClose, onSaved }: FollowUpModalProps) {
+function FollowUpModal({ followUp, suggestion, settings, onClose, onSaved }: FollowUpModalProps) {
   const [contacts, setContacts] = useState<ContactOption[]>([])
-  const [contactId, setContactId] = useState(followUp ? String(followUp.contact_id) : '')
+  const [contactId, setContactId] = useState(followUp ? String(followUp.contact_id) : suggestion.contactId)
   const [loadError, setLoadError] = useState<string | null>(null)
   const due = followUp ? new Date(followUp.due_at) : null
+  const [time, setTime] = useState(due ? toTimeInput(due) : settings.hours_start)
+  const isOutsideHours = time !== '' && (time < settings.hours_start || time > settings.hours_end)
 
   useEffect(() => {
     getData<ContactOption[]>('/api/contacts')
@@ -51,7 +57,7 @@ function FollowUpModal({ followUp, onClose, onSaved }: FollowUpModalProps) {
       subject: String(form.get('subject')).trim(),
       method: form.get('method'),
       // local date and time -> one exact moment, so time zones can't shift it
-      due_at: new Date(`${form.get('date')}T${form.get('time')}`).toISOString(),
+      due_at: new Date(`${form.get('date')}T${time}`).toISOString(),
     }
     if (followUp) await sendData('PUT', `/api/followups/${followUp.id}`, data)
     else await sendData('POST', '/api/followups', data)
@@ -73,7 +79,7 @@ function FollowUpModal({ followUp, onClose, onSaved }: FollowUpModalProps) {
           name="subject"
           type="text"
           placeholder="e.g. Check on signed job descriptions"
-          defaultValue={followUp?.subject}
+          defaultValue={followUp?.subject ?? suggestion.subject}
           required
           autoFocus
         />
@@ -91,7 +97,7 @@ function FollowUpModal({ followUp, onClose, onSaved }: FollowUpModalProps) {
 
       <div className="form-field">
         <label htmlFor="followup-method">How</label>
-        <select id="followup-method" name="method" defaultValue={followUp?.method ?? 'call'}>
+        <select id="followup-method" name="method" defaultValue={followUp?.method ?? settings.default_method}>
           <option value="call">Call</option>
           <option value="email">Email</option>
           <option value="meeting">Meeting</option>
@@ -106,21 +112,24 @@ function FollowUpModal({ followUp, onClose, onSaved }: FollowUpModalProps) {
 
         <div className="form-field">
           <label htmlFor="followup-time">Time</label>
-          <input id="followup-time" name="time" type="time" defaultValue={due ? toTimeInput(due) : '09:00'} required />
+          <input id="followup-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} required />
         </div>
       </div>
+
+      {isOutsideHours && <p className="form-hint">This is outside your business hours.</p>}
     </FormModal>
   )
 }
 
-function FollowUps() {
+function FollowUps({ settings }: { settings: Settings }) {
+  const [params, setParams] = useSearchParams()
   const [followUps, setFollowUps] = useState<FollowUp[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isModalOpen, setIsModalOpen] = useState(params.has('new'))
   const [editingFollowUp, setEditingFollowUp] = useState<FollowUp | null>(null) // null = adding
-  const [showCompleted, setShowCompleted] = useState(false)
-  const [searchText, setSearchText] = useState('')
+  const [showCompleted, setShowCompleted] = useState(params.has('done'))
+  const [searchText, setSearchText] = useState(params.get('q') ?? '') // filled in when coming from the search page
 
   useEffect(() => {
     getData<FollowUp[]>('/api/followups')
@@ -136,6 +145,11 @@ function FollowUps() {
   function openModal(followUp: FollowUp | null) {
     setEditingFollowUp(followUp)
     setIsModalOpen(true)
+  }
+
+  function closeModal() {
+    setIsModalOpen(false)
+    setParams({}, { replace: true }) // so a refresh doesn't open the form again
   }
 
   async function setDone(followUp: FollowUp, done: boolean) {
@@ -255,10 +269,12 @@ function FollowUps() {
       {isModalOpen && (
         <FollowUpModal
           followUp={editingFollowUp}
-          onClose={() => setIsModalOpen(false)}
+          suggestion={{ contactId: params.get('contact') ?? '', subject: params.get('subject') ?? '' }}
+          settings={settings}
+          onClose={closeModal}
           onSaved={async () => {
             await reload()
-            setIsModalOpen(false)
+            closeModal()
           }}
         />
       )}

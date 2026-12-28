@@ -1,6 +1,7 @@
 # Atlas
 
 A private workspace for handling employment visa work (H-2A, H-2B, EB-3): clients, contacts, projects, tasks, follow-ups and documents.
+The News page reads official rules and notices from the [Federal Register](https://www.federalregister.gov).
 
 React + TypeScript + Vite, FastAPI, PostgreSQL with stored functions.
 
@@ -12,12 +13,13 @@ You need Node 22+, Python 3.12+ and PostgreSQL.
 2. Load the tables. **`schema.sql` deletes all client data first, so only run it on a new or test database.**
    ```
    psql -d Atlas -f server/db/schema.sql
-   psql -d Atlas -f server/db/seed.sql      # optional dummy data
    ```
-3. Load the login tables and the functions. Both are safe to run again.
+3. Load the login, history and settings tables, then the functions. These are all safe to run again.
    ```
    psql -d Atlas -f server/db/auth.sql
+   psql -d Atlas -f server/db/extras.sql
    psql -d Atlas -f functions/run_all.sql
+   psql -d Atlas -f server/db/seed.sql      # optional dummy data, only on a new database
    ```
 4. Start the API from the `server` folder, inside a virtual environment.
    ```
@@ -31,7 +33,19 @@ You need Node 22+, Python 3.12+ and PostgreSQL.
    npm run dev
    ```
 
+**Already have a database?** After getting new code, run step 3 again without `seed.sql`. Your data stays.
+
 To reset a password, run `python -m app.create_user` again with the same email.
+
+## File uploads
+
+Files are kept in a private Amazon S3 bucket. Without one, everything else works and uploads stay off.
+
+1. In AWS CloudFormation, create a stack from `server/aws/file-storage.yaml`. Set `WebsiteAddress` to where you open Atlas, e.g. `http://localhost:5173`. It makes the bucket and a user that can only reach that bucket.
+2. In IAM, create an access key for that user.
+3. Put the bucket's name, its region and the key in `server/.env` (see `server/.env.example`), then restart the API. Never commit the key.
+
+Files can be PDF, JPG, PNG, Word or Excel, up to 25 MB.
 
 ## Tests
 

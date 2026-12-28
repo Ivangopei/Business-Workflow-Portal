@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api'
 import { formatDate } from '../dates'
+import type { Settings } from '../data/settings'
 import type { Task, NewTask, TaskStatus, TaskPriority } from '../data/tasks'
 
 const statusLabels: Record<TaskStatus, string> = {
@@ -33,13 +35,14 @@ type LinkedOption = { id: number; name: string; client_id: number }
 
 type TaskModalProps = {
   task: Task | null // null = adding a new task, a task = editing that task
+  defaultPriority: TaskPriority
   onClose: () => void
   onSave: (task: NewTask) => Promise<void>
 }
 
 // One popup for both "New task" and "Edit task".
 // When editing, every field starts filled in with the task's current info.
-function TaskModal({ task, onClose, onSave }: TaskModalProps) {
+function TaskModal({ task, defaultPriority, onClose, onSave }: TaskModalProps) {
   const isEditing = task !== null
 
   // Client, project, status and waiting-on are controlled (kept in state) because
@@ -168,7 +171,7 @@ function TaskModal({ task, onClose, onSave }: TaskModalProps) {
             <div className="form-row">
               <div className="form-field">
                 <label htmlFor="task-priority">Priority</label>
-                <select id="task-priority" name="priority" defaultValue={task?.priority ?? 'medium'}>
+                <select id="task-priority" name="priority" defaultValue={task?.priority ?? defaultPriority}>
                   <option value="high">High</option>
                   <option value="medium">Medium</option>
                   <option value="low">Low</option>
@@ -240,7 +243,8 @@ const statusTabs: { value: StatusFilter; label: string }[] = [
   { value: 'done', label: 'Done' },
 ]
 
-function Tasks() {
+function Tasks({ settings }: { settings: Settings }) {
+  const [params] = useSearchParams()
   const [tasks, setTasks] = useState<Task[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -249,7 +253,7 @@ function Tasks() {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [searchText, setSearchText] = useState('')
+  const [searchText, setSearchText] = useState(params.get('q') ?? '') // filled in when coming from the search page
 
   const search = searchText.trim().toLowerCase()
 
@@ -508,6 +512,7 @@ function Tasks() {
         <TaskModal
           key={editingTask?.id ?? 'new'}
           task={editingTask}
+          defaultPriority={settings.default_priority}
           onClose={() => setIsModalOpen(false)}
           onSave={handleSave}
         />

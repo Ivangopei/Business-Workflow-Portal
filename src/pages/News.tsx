@@ -1,89 +1,129 @@
-type NewsTopic = 'immigration' | 'labor' | 'hiring' | 'compliance'
+import { useEffect, useState } from 'react'
+import { getData } from '../api'
+import { programLabels } from '../data/projects'
+import type { Program } from '../data/projects'
+import { formatDate } from '../dates'
 
-type NewsArticle = {
-  id: number
+// one row from GET /api/news
+type Article = {
+  id: string
   title: string
-  summary: string
+  summary: string | null
+  type: string
   source: string
-  date: string
-  topic: NewsTopic
-  relevantTo?: string[]
+  published_on: string
+  url: string
+  programs: Program[]
 }
 
-const articles: NewsArticle[] = [
-  { id: 1, title: 'Employers report longer wait times for work visa processing', summary: 'Several staffing firms say applications filed this summer are taking weeks longer than expected. What it could mean for planned start dates.', source: 'Workforce Policy Weekly', date: 'Oct 2', topic: 'immigration', relevantTo: ['Global Foods'] },
-  { id: 2, title: 'What new overtime rules could mean for warehouse employers', summary: 'A look at how proposed changes to overtime eligibility would affect shift planning and payroll in logistics.', source: 'Employer Compliance Digest', date: 'Oct 1', topic: 'labor', relevantTo: ['XYZ Logistics'] },
-  { id: 3, title: 'Manufacturing hiring stays strong heading into Q4', summary: 'Regional manufacturers continue to add machine operators and line workers, with many relying on staffing partners to fill roles quickly.', source: 'Regional Business Journal', date: 'Sep 30', topic: 'hiring', relevantTo: ['ABC Manufacturing', 'Midwest Industries'] },
-  { id: 4, title: "Checklist: documents to collect before a new hire's first day", summary: 'From tax forms to signed agreements, a practical list of the paperwork employers should have on file before onboarding.', source: 'Employer Compliance Digest', date: 'Sep 29', topic: 'compliance' },
-  { id: 5, title: "Seasonal work programs prepare for next year's demand", summary: 'Employers in agriculture and food processing are planning earlier than usual to secure seasonal workers for spring.', source: 'Workforce Policy Weekly', date: 'Sep 28', topic: 'immigration' },
-  { id: 6, title: 'State minimum wage changes taking effect in January', summary: 'Several states will raise their minimum wage at the start of the year. Here is what employers should update now.', source: 'Delaware Business Report', date: 'Sep 26', topic: 'labor' },
-  { id: 7, title: 'Construction firms turn to staffing partners as projects ramp up', summary: 'With new projects starting this fall, construction companies are looking outside their usual networks to find skilled labor.', source: 'Regional Business Journal', date: 'Sep 25', topic: 'hiring', relevantTo: ['Acme Construction'] },
-  { id: 8, title: "Workers' comp certificates: common renewal mistakes", summary: 'Missed renewal dates are one of the most common compliance gaps. How to keep certificates current for every client.', source: 'Employer Compliance Digest', date: 'Sep 24', topic: 'compliance', relevantTo: ['Midwest Industries'] },
-]
+type Client = { id: number; name: string; programs: string | null }
 
-const topicLabels: Record<NewsTopic, string> = {
-  immigration: 'Immigration',
-  labor: 'Labor law',
-  hiring: 'Hiring',
-  compliance: 'Compliance',
+const allPrograms: Program[] = ['h2a', 'h2b', 'eb3']
+const MAX_CLIENTS = 4 // names shown per article, the rest are counted
+
+function shorten(text: string): string {
+  return text.length > 320 ? `${text.slice(0, 320).trimEnd()}...` : text
 }
 
 function News() {
+  const [articles, setArticles] = useState<Article[]>([])
+  const [clients, setClients] = useState<Client[]>([])
+  const [message, setMessage] = useState<string | null>('Loading news...')
+  const [program, setProgram] = useState<Program | 'all'>('all')
+  const [searchText, setSearchText] = useState('')
+
+  useEffect(() => {
+    getData<Article[]>('/api/news')
+      .then((rows) => {
+        setArticles(rows)
+        setMessage(null)
+      })
+      .catch((err: Error) => setMessage(err.message))
+    getData<Client[]>('/api/clients').then(setClients).catch(() => {}) // the news works without them
+  }, [])
+
+  const search = searchText.trim().toLowerCase()
+  const visible = articles.filter(
+    (article) =>
+      (program === 'all' || article.programs.includes(program)) &&
+      `${article.title} ${article.summary ?? ''} ${article.source}`.toLowerCase().includes(search),
+  )
+
+  // clients with a project in one of the article's programs
+  function relevantClients(article: Article): string[] {
+    return clients
+      .filter((client) => article.programs.some((name) => (client.programs ?? '').split(', ').includes(name)))
+      .map((client) => client.name)
+  }
+
   return (
     <div className="news-page">
 
       <div className="page-header">
         <p className="page-description">
-          Recent updates on immigration, labor, and hiring that could affect your clients.
+          Official rules and notices from the past year that mention your visa programs, from the Federal Register.
         </p>
       </div>
 
       <div className="page-toolbar">
         <div className="status-tabs">
-          <button className="status-tab active">All</button>
-          <button className="status-tab">Immigration</button>
-          <button className="status-tab">Labor law</button>
-          <button className="status-tab">Hiring</button>
-          <button className="status-tab">Compliance</button>
+          {(['all', ...allPrograms] as const).map((value) => (
+            <button
+              key={value}
+              className={program === value ? 'status-tab active' : 'status-tab'}
+              onClick={() => setProgram(value)}
+            >
+              {value === 'all' ? 'All' : programLabels[value]}
+            </button>
+          ))}
         </div>
 
-        <input type="text" placeholder="Search news..." />
+        <input
+          type="text"
+          placeholder="Search news..."
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+          aria-label="Search news"
+        />
       </div>
 
-      <p className="sample-note">
-        Sample headlines for the prototype. Real articles will come from news feeds later.
-      </p>
+      {message && <p className="empty-state">{message}</p>}
+      {!message && visible.length === 0 && <p className="empty-state">No news to show.</p>}
 
       <div className="news-list">
-        {articles.map((article) => (
-          <article className="news-card" key={article.id}>
-            <div className="news-meta">
-              <span className={`topic-pill topic-${article.topic}`}>
-                {topicLabels[article.topic]}
-              </span>
-              <span>{article.source}</span>
-              <span>{article.date}</span>
-            </div>
+        {visible.map((article) => {
+          const names = relevantClients(article)
 
-            <h3 className="news-title">{article.title}</h3>
-            <p className="news-summary">{article.summary}</p>
+          return (
+            <article className="news-card" key={article.id}>
+              <div className="news-meta">
+                {article.programs.map((name) => (
+                  <span className={`program-tag program-${name}`} key={name}>{programLabels[name]}</span>
+                ))}
+                <span>{article.type}</span>
+                <span>{article.source}</span>
+                <span>{formatDate(article.published_on)}</span>
+              </div>
 
-            <div className="news-footer">
-              {article.relevantTo ? (
+              <h3 className="news-title">{article.title}</h3>
+              {article.summary && <p className="news-summary">{shorten(article.summary)}</p>}
+
+              <div className="news-footer">
                 <div className="news-relevant">
-                  <span className="news-relevant-label">Relevant to</span>
-                  {article.relevantTo.map((client) => (
-                    <span className="client-chip" key={client}>{client}</span>
+                  {names.length > 0 && <span className="news-relevant-label">Clients in this program</span>}
+                  {names.slice(0, MAX_CLIENTS).map((name) => (
+                    <span className="client-chip" key={name}>{name}</span>
                   ))}
+                  {names.length > MAX_CLIENTS && (
+                    <span className="news-relevant-label">and {names.length - MAX_CLIENTS} more</span>
+                  )}
                 </div>
-              ) : (
-                <div />
-              )}
 
-              <a className="read-link" href="#">Read article</a>
-            </div>
-          </article>
-        ))}
+                <a className="read-link" href={article.url} target="_blank" rel="noreferrer">Read article</a>
+              </div>
+            </article>
+          )
+        })}
       </div>
 
     </div>

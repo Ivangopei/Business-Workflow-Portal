@@ -59,3 +59,14 @@ def logout(request: Request, response: Response):
 @router.get("/me")
 def me(user: dict = Depends(current_user)):
     return {"name": user["name"], "email": user["email"]}
+
+
+class ProfileInput(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+@router.put("/me")
+def update_me(form: ProfileInput, user: dict = Depends(current_user)):
+    with get_connection() as conn:
+        conn.execute("SELECT users_set_name(%s, %s)", (user["id"], form.name.strip()))
+    return {"name": form.name.strip(), "email": user["email"]}

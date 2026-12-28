@@ -1,5 +1,5 @@
 -- Delete tables and dependent objects if they exist, so I can re-create them from scratch with any new changes.
-DROP TABLE IF EXISTS documents, follow_ups, tasks, projects, contacts, clients CASCADE;
+DROP TABLE IF EXISTS activity, documents, follow_ups, tasks, projects, contacts, clients CASCADE;
 
 -- Clients tab
 CREATE TABLE clients (
@@ -52,6 +52,7 @@ CREATE TABLE tasks (
                          CHECK (priority IN ('high', 'medium', 'low')),
   due_date               DATE,
   waiting_on_contact_id  INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+  waiting_since          DATE,           -- filled in by a trigger
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
 
   -- A waiting task must say who it is waiting on

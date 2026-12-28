@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import psycopg
 import pytest
 
 # the tests wipe their database, so they only run on one with "test" in its name
@@ -13,6 +14,8 @@ if "test" not in urlsplit(url).path:
 os.environ["DATABASE_URL"] = url
 os.environ["API_DOCS"] = "false"
 os.environ["COOKIE_SECURE"] = "true"
+# a pretend bucket, so nothing here reaches amazon
+os.environ.update(S3_BUCKET="atlas-test-files", S3_REGION="us-east-2", S3_KEY_ID="test", S3_SECRET_KEY="test")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -28,9 +31,10 @@ PASSWORD_HASH = hash_password(PASSWORD)
 
 @pytest.fixture(autouse=True)
 def fresh_database():
-    with get_connection() as conn:
-        conn.execute("DROP TABLE IF EXISTS sessions, users")
-    for name in ("server/db/schema.sql", "server/db/auth.sql", "functions/run_all.sql", "server/db/seed.sql"):
+    with psycopg.connect(url) as conn:
+        conn.execute("DROP TABLE IF EXISTS sessions, users, settings")
+    for name in ("server/db/schema.sql", "server/db/auth.sql", "server/db/extras.sql",
+                 "functions/run_all.sql", "server/db/seed.sql"):
         subprocess.run(["psql", url, "-q", "-v", "ON_ERROR_STOP=1", "-f", ROOT / name],
                        check=True, capture_output=True)
     with get_connection() as conn:
