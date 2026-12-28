@@ -3,6 +3,7 @@ import { getData } from '../api'
 import { programLabels } from '../data/projects'
 import type { Program } from '../data/projects'
 import { formatDate } from '../dates'
+import { fromApi, t, useLanguage } from '../i18n'
 
 // one row from GET /api/news
 type Article = {
@@ -26,9 +27,10 @@ function shorten(text: string): string {
 }
 
 function News() {
+  const language = useLanguage()
   const [articles, setArticles] = useState<Article[]>([])
   const [clients, setClients] = useState<Client[]>([])
-  const [message, setMessage] = useState<string | null>('Loading news...')
+  const [message, setMessage] = useState<string | null>(t('Loading news...'))
   const [program, setProgram] = useState<Program | 'all'>('all')
   const [searchText, setSearchText] = useState('')
 
@@ -61,7 +63,7 @@ function News() {
 
       <div className="page-header">
         <p className="page-description">
-          Official rules and notices from the past year that mention your visa programs, from the Federal Register.
+          {t('Official rules and notices from the past year that mention your visa programs, from the Federal Register.')}
         </p>
       </div>
 
@@ -73,22 +75,22 @@ function News() {
               className={program === value ? 'status-tab active' : 'status-tab'}
               onClick={() => setProgram(value)}
             >
-              {value === 'all' ? 'All' : programLabels[value]}
+              {value === 'all' ? t('All') : programLabels[value]}
             </button>
           ))}
         </div>
 
         <input
           type="text"
-          placeholder="Search news..."
+          placeholder={t('Search news...')}
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
-          aria-label="Search news"
+          aria-label={t('Search news')}
         />
       </div>
 
       {message && <p className="empty-state">{message}</p>}
-      {!message && visible.length === 0 && <p className="empty-state">No news to show.</p>}
+      {!message && visible.length === 0 && <p className="empty-state">{t('No news to show.')}</p>}
 
       <div className="news-list">
         {visible.map((article) => {
@@ -100,26 +102,29 @@ function News() {
                 {article.programs.map((name) => (
                   <span className={`program-tag program-${name}`} key={name}>{programLabels[name]}</span>
                 ))}
-                <span>{article.type}</span>
-                <span>{article.source}</span>
+                <span>{fromApi(article.type)}</span>
+                <span>{fromApi(article.source)}</span>
                 <span>{formatDate(article.published_on)}</span>
               </div>
 
-              <h3 className="news-title">{article.title}</h3>
-              {article.summary && <p className="news-summary">{shorten(article.summary)}</p>}
+              {/* articles stay in english, the language they're official in */}
+              <div lang="en">
+                <h3 className="news-title">{article.title}</h3>
+                {article.summary && <p className="news-summary">{shorten(article.summary)}</p>}
+              </div>
 
               <div className="news-footer">
                 <div className="news-relevant">
-                  {names.length > 0 && <span className="news-relevant-label">Clients in this program</span>}
+                  {names.length > 0 && <span className="news-relevant-label">{t('Clients in this program')}</span>}
                   {names.slice(0, MAX_CLIENTS).map((name) => (
                     <span className="client-chip" key={name}>{name}</span>
                   ))}
                   {names.length > MAX_CLIENTS && (
-                    <span className="news-relevant-label">and {names.length - MAX_CLIENTS} more</span>
+                    <span className="news-relevant-label">{t('and {count} more', { count: names.length - MAX_CLIENTS })}</span>
                   )}
                 </div>
 
-                <a className="read-link" href={article.url} target="_blank" rel="noreferrer">Read article</a>
+                <a className="read-link" href={article.url} target="_blank" rel="noreferrer">{language === 'en' ? t('Read article') : t('Read article (in English)')}</a>
               </div>
             </article>
           )

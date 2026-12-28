@@ -18,6 +18,9 @@ import { apiFetch, getData, SIGNED_OUT } from './api'
 import type { User } from './api'
 import type { Settings as SettingsData } from './data/settings'
 import './App.css'
+import LanguagePicker from './components/LanguagePicker'
+import { t, useLanguage } from './i18n'
+import type { Text } from './i18n'
 
 
 function TopBar() {
@@ -32,7 +35,7 @@ function TopBar() {
     if (text) navigate(`/search?q=${encodeURIComponent(text)}`)
   }
 
-  const pageNames: Record<string, string> = {
+  const pageNames: Record<string, Text | 'Atlas'> = {
     '/': 'Dashboard',
     '/clients': 'Clients',
     '/tasks': 'Tasks',
@@ -55,7 +58,7 @@ function TopBar() {
 
   return (
     <div className="top-bar">
-      <h2>{pageName}</h2>
+      <h2>{pageName === 'Atlas' ? pageName : t(pageName)}</h2>
 
       {/* the key empties the box after leaving the search page */}
       <form className="search-bar" role="search" onSubmit={handleSearch} key={searched}>
@@ -63,11 +66,11 @@ function TopBar() {
         <input
           name="q"
           type="text"
-          placeholder="Search clients, contacts, tasks..."
-          aria-label="Search everything"
+          placeholder={t('Search clients, contacts, tasks...')}
+          aria-label={t('Search everything')}
           defaultValue={searched}
         />
-        <button type="submit">Search</button>
+        <button type="submit">{t('Search')}</button>
       </form>
     </div>
   )
@@ -104,27 +107,29 @@ function Workspace({ user, onSignOut, onUserChanged }: WorkspaceProps) {
           <h1>Atlas</h1>
 
           <nav>
-            <h4>Main</h4>
+            <h4>{t('Main')}</h4>
 
-            <Link to="/">Dashboard</Link>
-            <Link to="/clients">Clients</Link>
-            <Link to="/tasks">Tasks</Link>
-            <Link to="/follow-ups">Follow-ups</Link>
-            <Link to="/news">News</Link>
-            <h4>Work</h4>
+            <Link to="/">{t('Dashboard')}</Link>
+            <Link to="/clients">{t('Clients')}</Link>
+            <Link to="/tasks">{t('Tasks')}</Link>
+            <Link to="/follow-ups">{t('Follow-ups')}</Link>
+            <Link to="/news">{t('News')}</Link>
+            <h4>{t('Work')}</h4>
 
-            <Link to="/projects">Projects</Link>
-            <Link to="/contacts">Contacts</Link>
-            <Link to="/documents">Documents</Link>
-            <h4>Other</h4>
+            <Link to="/projects">{t('Projects')}</Link>
+            <Link to="/contacts">{t('Contacts')}</Link>
+            <Link to="/documents">{t('Documents')}</Link>
+            <h4>{t('Other')}</h4>
 
-            <Link to="/activity">Activity</Link>
-            <Link to="/settings">Settings</Link>
+            <Link to="/activity">{t('Activity')}</Link>
+            <Link to="/settings">{t('Settings')}</Link>
           </nav>
+
+          <LanguagePicker />
 
           <div className="sidebar-user">
             <span>{user.name}</span>
-            <button onClick={onSignOut}>Sign out</button>
+            <button onClick={onSignOut}>{t('Sign out')}</button>
           </div>
         </aside>
 
@@ -133,7 +138,7 @@ function Workspace({ user, onSignOut, onUserChanged }: WorkspaceProps) {
 
           <TopBar />
 
-          {!settings && <p className="empty-state">{settingsError ?? 'Loading...'}</p>}
+          {!settings && <p className="empty-state">{settingsError ?? t('Loading...')}</p>}
 
           {settings && <Routes>
             <Route path="/" element={<Dashboard user={user} />} />
@@ -148,7 +153,7 @@ function Workspace({ user, onSignOut, onUserChanged }: WorkspaceProps) {
             <Route path="/activity" element={<Activity />} />
             <Route path="/settings" element={<Settings user={user} settings={settings} onSaved={reloadSettings} />} />
             <Route path="/search" element={<Search />} />
-            <Route path="*" element={<p className="empty-state">This page doesn't exist.</p>} />
+            <Route path="*" element={<p className="empty-state">{t("This page doesn't exist.")}</p>} />
           </Routes>}
 
         </main>
@@ -159,6 +164,7 @@ function Workspace({ user, onSignOut, onUserChanged }: WorkspaceProps) {
 }
 
 function App() {
+  useLanguage()
   const [user, setUser] = useState<User | null>(null)
   const [isChecking, setIsChecking] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -168,9 +174,9 @@ function App() {
     try {
       const response = await apiFetch('/api/auth/me')
       if (response.ok) setUser(await response.json())
-      setError(response.ok || response.status === 401 ? null : 'Atlas is unavailable right now. Try again later.')
+      setError(response.ok || response.status === 401 ? null : t('Atlas is unavailable right now. Try again later.'))
     } catch {
-      setError('Could not reach the server.')
+      setError(t('Could not reach the server.'))
     }
     setIsChecking(false)
   }
@@ -190,7 +196,7 @@ function App() {
       if (!response.ok) throw new Error()
       setUser(null)
     } catch {
-      window.alert('Could not sign out. Try again.')
+      window.alert(t('Could not sign out. Try again.'))
     }
   }
 

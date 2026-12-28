@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { getData, sendData } from '../api'
 import FormModal from '../components/FormModal'
 import { formatDate, formatTime, toDateInput } from '../dates'
+import { fromApi, t } from '../i18n'
+import type { Text } from '../i18n'
 
 type ActivityType = 'task' | 'follow-up' | 'client' | 'contact' | 'project' | 'document' | 'note'
 
@@ -19,7 +21,7 @@ type ActivityEvent = {
 
 const PAGE_SIZE = 50 // same as activity_list
 
-const tabs: { value: ActivityType | ''; label: string }[] = [
+const tabs: { value: ActivityType | ''; label: Text }[] = [
   { value: '', label: 'All' },
   { value: 'client', label: 'Clients' },
   { value: 'contact', label: 'Contacts' },
@@ -30,7 +32,7 @@ const tabs: { value: ActivityType | ''; label: string }[] = [
   { value: 'note', label: 'Notes' },
 ]
 
-const typeLabels: Record<ActivityType, string> = {
+const typeLabels: Record<ActivityType, Text> = {
   task: 'Task',
   'follow-up': 'Follow-up',
   client: 'Client',
@@ -40,13 +42,39 @@ const typeLabels: Record<ActivityType, string> = {
   note: 'Note',
 }
 
+// the words the database uses for a status or a client type
+const contextWords: Record<string, Text> = {
+  Business: 'Business',
+  Individual: 'Individual',
+  active: 'Active',
+  waiting: 'Waiting on client',
+  onboarding: 'Onboarding',
+  'on hold': 'On hold',
+  completed: 'Completed',
+  received: 'Received',
+  missing: 'Missing',
+}
+
+// the history is saved in english, e.g. "ABC Manufacturing, active to on hold".
+// names stay as they are.
+function contextLabel(event: ActivityEvent): string {
+  const context = event.context ?? ''
+  const word = (text: string) => (contextWords[text] ? t(contextWords[text]) : text)
+  if (event.action !== 'Changed status of') return event.type === 'client' ? word(context) : context
+
+  const change = context.match(/^(.*), ([a-z ]+) to ([a-z ]+)$/)
+  if (!change) return context
+  const [, name, from, to] = change
+  return `${event.type === 'client' ? word(name) : name}, ${word(from)} → ${word(to)}`
+}
+
 function dayLabel(event: ActivityEvent): string {
   const day = toDateInput(new Date(event.happened_at))
   const yesterday = new Date()
   yesterday.setDate(yesterday.getDate() - 1)
 
-  if (day === toDateInput(new Date())) return 'Today'
-  if (day === toDateInput(yesterday)) return 'Yesterday'
+  if (day === toDateInput(new Date())) return t('Today')
+  if (day === toDateInput(yesterday)) return t('Yesterday')
   return formatDate(day)
 }
 
@@ -63,7 +91,7 @@ function NoteModal({ onClose, onSaved }: NoteModalProps) {
   useEffect(() => {
     getData<{ id: number; name: string }[]>('/api/clients')
       .then(setClients)
-      .catch(() => setLoadError('Could not load clients.'))
+      .catch(() => setLoadError(t('Could not load clients.')))
   }, [])
 
   async function handleSave(form: FormData) {
@@ -75,11 +103,11 @@ function NoteModal({ onClose, onSaved }: NoteModalProps) {
   }
 
   return (
-    <FormModal title="Add note" saveLabel="Add note" loadError={loadError} onClose={onClose} onSave={handleSave}>
+    <FormModal title={t('Add note')} saveLabel={t('Add note')} loadError={loadError} onClose={onClose} onSave={handleSave}>
       <div className="form-field">
-        <label htmlFor="note-client">Client</label>
+        <label htmlFor="note-client">{t('Client')}</label>
         <select id="note-client" value={clientId} onChange={(event) => setClientId(event.target.value)} required>
-          <option value="" disabled>Pick a client</option>
+          <option value="" disabled>{t('Pick a client')}</option>
           {clients.map((client) => (
             <option value={client.id} key={client.id}>{client.name}</option>
           ))}
@@ -87,13 +115,13 @@ function NoteModal({ onClose, onSaved }: NoteModalProps) {
       </div>
 
       <div className="form-field">
-        <label htmlFor="note-text">Note</label>
+        <label htmlFor="note-text">{t('Note')}</label>
         <textarea
           id="note-text"
           name="text"
           rows={5}
           maxLength={2000}
-          placeholder="e.g. Called about start dates. They'll answer on Friday."
+          placeholder={t("e.g. Called about start dates. They'll answer on Friday.")}
           required
         />
       </div>
@@ -103,7 +131,7 @@ function NoteModal({ onClose, onSaved }: NoteModalProps) {
 
 function Activity() {
   const [events, setEvents] = useState<ActivityEvent[]>([])
-  const [message, setMessage] = useState<string | null>('Loading activity...')
+  const [message, setMessage] = useState<Text | null>('Loading activity...')
   const [hasMore, setHasMore] = useState(false)
   const [type, setType] = useState<ActivityType | ''>('')
   const [searchText, setSearchText] = useState('')
@@ -144,17 +172,17 @@ function Activity() {
       setEvents([...events, ...older])
       setHasMore(older.length === PAGE_SIZE)
     } catch {
-      window.alert('Could not load older activity. Try again.')
+      window.alert(t('Could not load older activity. Try again.'))
     }
   }
 
   async function deleteNote(note: ActivityEvent) {
-    if (!window.confirm(`Delete this note about ${note.target}?`)) return
+    if (!window.confirm(t('Delete this note about {name}?', { name: note.target }))) return
     try {
       await sendData('DELETE', `/api/activity/notes/${note.id}`)
       showFirstPage(await fetchPage())
     } catch {
-      window.alert('Could not delete the note. Refresh the page and try again.')
+      window.alert(t('Could not delete the note. Refresh the page and try again.'))
     }
   }
 
@@ -165,10 +193,10 @@ function Activity() {
 
       <div className="page-header">
         <p className="page-description">
-          A history of changes and notes across all clients.
+          {t('A history of changes and notes across all clients.')}
         </p>
 
-        <button onClick={() => setIsModalOpen(true)}>+ Add Note</button>
+        <button onClick={() => setIsModalOpen(true)}>{t('+ Add Note')}</button>
       </div>
 
       <div className="page-toolbar">
@@ -179,21 +207,21 @@ function Activity() {
               className={type === tab.value ? 'status-tab active' : 'status-tab'}
               onClick={() => setType(tab.value)}
             >
-              {tab.label}
+              {t(tab.label)}
             </button>
           ))}
         </div>
 
         <input
           type="text"
-          placeholder="Search activity..."
+          placeholder={t('Search activity...')}
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
-          aria-label="Search activity"
+          aria-label={t('Search activity')}
         />
       </div>
 
-      {message && <p className="empty-state">{message}</p>}
+      {message && <p className="empty-state">{t(message)}</p>}
 
       {!message && days.map((day) => (
         <section className="activity-day" key={day}>
@@ -207,11 +235,11 @@ function Activity() {
 
                   <div className="activity-body">
                     <p className="activity-text">
-                      {event.action} <strong>{event.target}</strong>
+                      {fromApi(event.action)} <strong>{event.target}</strong>
                     </p>
 
                     <p className="activity-context">
-                      {[typeLabels[event.type], event.context, event.user_name && `by ${event.user_name}`]
+                      {[t(typeLabels[event.type]), contextLabel(event), event.user_name && t('by {name}', { name: event.user_name })]
                         .filter(Boolean)
                         .join(', ')}
                     </p>
@@ -219,7 +247,7 @@ function Activity() {
                     {event.detail && <p className="activity-detail">{event.detail}</p>}
 
                     {event.type === 'note' && (
-                      <button className="text-button" onClick={() => deleteNote(event)}>Delete note</button>
+                      <button className="text-button" onClick={() => deleteNote(event)}>{t('Delete note')}</button>
                     )}
                   </div>
 
@@ -232,7 +260,7 @@ function Activity() {
       ))}
 
       {!message && hasMore && (
-        <button className="secondary-button" onClick={showOlder}>Show older</button>
+        <button className="secondary-button" onClick={showOlder}>{t('Show older')}</button>
       )}
 
       {isModalOpen && (

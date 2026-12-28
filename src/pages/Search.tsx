@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getData } from '../api'
+import { t } from '../i18n'
+import type { Text } from '../i18n'
 
 type ResultType = 'client' | 'contact' | 'project' | 'task' | 'follow-up' | 'document'
 
@@ -13,7 +15,7 @@ type Result = {
   done: boolean
 }
 
-const groups: { type: ResultType; label: string }[] = [
+const groups: { type: ResultType; label: Text }[] = [
   { type: 'client', label: 'Clients' },
   { type: 'contact', label: 'Contacts' },
   { type: 'project', label: 'Projects' },
@@ -34,7 +36,7 @@ function Search() {
   const [params] = useSearchParams()
   const text = params.get('q') ?? ''
   const [results, setResults] = useState<Result[]>([])
-  const [message, setMessage] = useState<string | null>('Searching...')
+  const [message, setMessage] = useState<Text | null>('Searching...')
 
   useEffect(() => {
     let isCurrent = true // a slow answer to an old search is ignored
@@ -51,10 +53,10 @@ function Search() {
   return (
     <div className="search-page">
       <div className="page-header">
-        <p className="page-description">Results for "{text}"</p>
+        <p className="page-description">{t('Results for "{text}"', { text })}</p>
       </div>
 
-      {message && <p className="empty-state">{message}</p>}
+      {message && <p className="empty-state">{t(message)}</p>}
 
       {!message && groups.map((group) => {
         const found = results.filter((result) => result.type === group.type)
@@ -62,12 +64,12 @@ function Search() {
 
         return (
           <section key={group.type}>
-            <h3>{group.label}</h3>
+            <h3>{t(group.label)}</h3>
             <div className="dashboard-card">
               {found.map((result) => (
                 <Link className="search-result" to={linkTo(result)} key={result.id}>
                   <strong>{result.title}</strong>
-                  <span>{result.context}{result.done && ', done'}</span>
+                  <span>{result.context}{result.done && `, ${t('done')}`}</span>
                 </Link>
               ))}
             </div>

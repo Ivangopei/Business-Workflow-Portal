@@ -1,3 +1,6 @@
+import { fromApi, t } from './i18n'
+import type { Text } from './i18n'
+
 export type User = { name: string; email: string }
 
 export const SIGNED_OUT = 'atlas-signed-out'
@@ -10,19 +13,19 @@ export async function apiFetch(url: string, options?: RequestInit): Promise<Resp
 }
 
 // FastAPI sends errors as { "detail": "..." }. Use that message when there is one.
-export async function errorMessage(response: Response, fallback: string): Promise<string> {
+export async function errorMessage(response: Response, fallback: Text): Promise<string> {
   try {
     const body = await response.json()
-    if (typeof body.detail === 'string') return body.detail
+    if (typeof body.detail === 'string') return fromApi(body.detail)
   } catch {
     // the response had no JSON body
   }
-  return `${fallback} (${response.status})`
+  return `${t(fallback)} (${response.status})`
 }
 
 // sends a file straight to the private bucket, then asks the api to check it
 export async function uploadFile(documentId: number, file: File) {
-  if (file.size > 25 * 1024 * 1024) throw new Error('That file is too big. The limit is 25 MB.')
+  if (file.size > 25 * 1024 * 1024) throw new Error(t('That file is too big. The limit is 25 MB.'))
 
   const url = `/api/documents/${documentId}/file`
   const headers = { 'Content-Type': 'application/json' }
@@ -38,7 +41,7 @@ export async function uploadFile(documentId: number, file: File) {
   Object.entries(upload.fields).forEach(([name, value]) => form.append(name, value))
   form.append('file', file) // has to come last
   const sent = await fetch(upload.url, { method: 'POST', body: form }).catch(() => null)
-  if (!sent?.ok) throw new Error('Could not send the file. Try again.')
+  if (!sent?.ok) throw new Error(t('Could not send the file. Try again.'))
 
   await sendData('POST', `${url}/finish`, { file_name: file.name, upload_id: upload.upload_id })
 }

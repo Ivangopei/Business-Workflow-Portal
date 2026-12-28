@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { apiFetch } from '../api'
+import { apiFetch, errorMessage } from '../api'
 import { formatDate, toDateInput } from '../dates'
+import { t } from '../i18n'
+import type { Text } from '../i18n'
 
 type ClientType = 'business' | 'individual'
 type ClientStatus = 'active' | 'waiting' | 'onboarding'
@@ -85,7 +87,7 @@ const programLabels: Record<Program, string> = {
   eb3: 'EB-3',
 }
 
-const statusLabels: Record<ClientStatus, string> = {
+const statusLabels: Record<ClientStatus, Text> = {
   active: 'Active',
   waiting: 'Waiting on client',
   onboarding: 'Onboarding',
@@ -124,7 +126,7 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
     const removed = (client?.programs ?? []).filter((program) => !newClient.programs.includes(program))
     if (removed.length > 0) {
       const names = removed.map((program) => programLabels[program]).join(', ')
-      const message = `Remove ${names}? This deletes this client's projects in that program. Their tasks are kept.`
+      const message = t("Remove {names}? This deletes this client's projects in that program. Their tasks are kept.", { names })
       if (!window.confirm(message)) return
     }
 
@@ -133,7 +135,7 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
     try {
       await onSave(newClient)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the client')
+      setError(err instanceof Error ? err.message : t('Could not save the client'))
       setIsSaving(false)
     }
   }
@@ -147,59 +149,59 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
     >
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="add-client-title">
         <div className="modal-header">
-          <h3 id="add-client-title">{isEditing ? 'Edit client' : 'Add client'}</h3>
-          <button className="modal-close" onClick={onClose} aria-label="Close">×</button>
+          <h3 id="add-client-title">{isEditing ? t('Edit client') : t('Add client')}</h3>
+          <button className="modal-close" onClick={onClose} aria-label={t('Close')}>×</button>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <div className="form-field">
-              <span className="form-label">Client type</span>
+              <span className="form-label">{t('Client type')}</span>
               <div className="type-toggle">
                 <button
                   type="button"
                   className={clientType === 'business' ? 'active' : ''}
                   onClick={() => setClientType('business')}
                 >
-                  Business
+                  {t('Business')}
                 </button>
                 <button
                   type="button"
                   className={clientType === 'individual' ? 'active' : ''}
                   onClick={() => setClientType('individual')}
                 >
-                  Individual
+                  {t('Individual')}
                 </button>
               </div>
             </div>
 
             <div className="form-field">
               <label htmlFor="client-name">
-                {clientType === 'business' ? 'Company name' : 'Full name'}
+                {clientType === 'business' ? t('Company name') : t('Full name')}
               </label>
               <input id="client-name" name="name" type="text" required autoFocus defaultValue={client?.name} />
             </div>
 
             {clientType === 'business' && (
               <div className="form-field">
-                <label htmlFor="client-industry">Industry</label>
+                <label htmlFor="client-industry">{t('Industry')}</label>
                 <input
                   id="client-industry"
                   name="industry"
                   type="text"
-                  placeholder="e.g. Agriculture"
+                  placeholder={t('e.g. Agriculture')}
                   defaultValue={client?.industry}
                 />
               </div>
             )}
 
             <div className="form-field">
-              <label htmlFor="client-location">Location</label>
+              <label htmlFor="client-location">{t('Location')}</label>
               <input
                 id="client-location"
                 name="location"
                 type="text"
-                placeholder="City, State"
+                placeholder={t('City, State')}
                 required
                 defaultValue={client?.location}
               />
@@ -207,7 +209,7 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
 
             <div className="form-field">
               <label htmlFor="client-contact">
-                {clientType === 'business' ? 'Primary contact' : 'Email or phone'}
+                {clientType === 'business' ? t('Primary contact') : t('Email or phone')}
               </label>
               <input
                 id="client-contact"
@@ -219,7 +221,7 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
             </div>
 
             <fieldset className="form-field program-options">
-              <legend className="form-label">Programs</legend>
+              <legend className="form-label">{t('Programs')}</legend>
               {allPrograms.map((program) => (
                 <label className="checkbox-option" key={program}>
                   <input
@@ -234,11 +236,11 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
             </fieldset>
 
             <div className="form-field">
-              <label htmlFor="client-status">Status</label>
+              <label htmlFor="client-status">{t('Status')}</label>
               <select id="client-status" name="status" defaultValue={client?.status ?? 'onboarding'}>
-                <option value="onboarding">Onboarding</option>
-                <option value="active">Active</option>
-                <option value="waiting">Waiting on client</option>
+                <option value="onboarding">{t('Onboarding')}</option>
+                <option value="active">{t('Active')}</option>
+                <option value="waiting">{t('Waiting on client')}</option>
               </select>
             </div>
           </div>
@@ -246,9 +248,9 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
           {error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+            <button type="button" className="secondary-button" onClick={onClose}>{t('Cancel')}</button>
             <button type="submit" disabled={isSaving}>
-              {isSaving ? 'Saving...' : isEditing ? 'Save changes' : 'Add client'}
+              {isSaving ? t('Saving...') : isEditing ? t('Save changes') : t('Add client')}
             </button>
           </div>
         </form>
@@ -309,8 +311,8 @@ function Clients() {
   async function deleteClients(clientIds: number[]) {
     const message =
       clientIds.length === 1
-        ? 'Delete this client? Their contacts, projects, tasks and documents will be deleted too.'
-        : `Delete ${clientIds.length} clients? Their contacts, projects, tasks and documents will be deleted too.`
+        ? t('Delete this client? Their contacts, projects, tasks and documents will be deleted too.')
+        : t('Delete {count} clients? Their contacts, projects, tasks and documents will be deleted too.', { count: clientIds.length })
     if (!window.confirm(message)) return
 
     try {
@@ -323,7 +325,7 @@ function Clients() {
         }),
       )
     } catch {
-      window.alert('Could not delete. Is the API running?')
+      window.alert(t('Could not delete. Is the API running?'))
     }
 
     setSelectedIds((current) => current.filter((id) => !clientIds.includes(id)))
@@ -334,7 +336,7 @@ function Clients() {
   useEffect(() => {
     fetchClients()
       .then(setClients)
-      .catch(() => setLoadError('Could not load clients. Is the API running?'))
+      .catch(() => setLoadError(t('Could not load clients. Is the API running?')))
       .finally(() => setIsLoading(false))
   }, [])
 
@@ -360,7 +362,7 @@ function Clients() {
     })
 
     if (!response.ok) {
-      throw new Error(`Could not save the client (${response.status})`)
+      throw new Error(await errorMessage(response, 'Could not save the client'))
     }
 
     setClients(await fetchClients())
@@ -372,10 +374,10 @@ function Clients() {
 
       <div className="page-header">
         <p className="page-description">
-          Businesses and individuals you work with, by program.
+          {t('Businesses and individuals you work with, by program.')}
         </p>
 
-        <button onClick={openAddModal}>+ Add Client</button>
+        <button onClick={openAddModal}>{t('+ Add Client')}</button>
       </div>
 
       <div className="page-toolbar">
@@ -384,7 +386,7 @@ function Clients() {
             className={activeProgram === 'all' ? 'status-tab active' : 'status-tab'}
             onClick={() => setActiveProgram('all')}
           >
-            All clients <span className="tab-count">{clients.length}</span>
+            {t('All clients')} <span className="tab-count">{clients.length}</span>
           </button>
 
           {allPrograms.map((program) => (
@@ -405,42 +407,42 @@ function Clients() {
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as ClientStatus | 'all')}
-            aria-label="Filter by status"
+            aria-label={t('Filter by status')}
           >
-            <option value="all">All statuses</option>
-            <option value="active">Active</option>
-            <option value="waiting">Waiting on client</option>
-            <option value="onboarding">Onboarding</option>
+            <option value="all">{t('All statuses')}</option>
+            <option value="active">{t('Active')}</option>
+            <option value="waiting">{t('Waiting on client')}</option>
+            <option value="onboarding">{t('Onboarding')}</option>
           </select>
 
           <select
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value as ClientType | 'all')}
-            aria-label="Filter by client type"
+            aria-label={t('Filter by client type')}
           >
-            <option value="all">All types</option>
-            <option value="business">Businesses</option>
-            <option value="individual">Individuals</option>
+            <option value="all">{t('All types')}</option>
+            <option value="business">{t('Businesses')}</option>
+            <option value="individual">{t('Individuals')}</option>
           </select>
 
           <input
             type="text"
-            placeholder="Search clients..."
+            placeholder={t('Search clients...')}
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
-            aria-label="Search clients"
+            aria-label={t('Search clients')}
           />
         </div>
       </div>
 
       {selectedIds.length > 0 && (
         <div className="selection-bar">
-          <span>{selectedIds.length} selected</span>
+          <span>{t('{count} selected', { count: selectedIds.length })}</span>
           <button className="danger-button" onClick={() => deleteClients(selectedIds)}>
-            Delete selected
+            {t('Delete selected')}
           </button>
           <button className="secondary-button" onClick={() => setSelectedIds([])}>
-            Clear
+            {t('Clear')}
           </button>
         </div>
       )}
@@ -458,16 +460,16 @@ function Clients() {
                     if (box) box.indeterminate = someVisibleSelected && !allVisibleSelected
                   }}
                   onChange={toggleAll}
-                  aria-label="Select all clients"
+                  aria-label={t('Select all clients')}
                 />
               </th>
-              <th>Client</th>
-              <th>Programs</th>
-              <th>Primary contact</th>
-              <th>Status</th>
-              <th>Open tasks</th>
-              <th>Last activity</th>
-              <th aria-label="Actions"></th>
+              <th>{t('Client')}</th>
+              <th>{t('Programs')}</th>
+              <th>{t('Primary contact')}</th>
+              <th>{t('Status')}</th>
+              <th>{t('Open tasks')}</th>
+              <th>{t('Last activity')}</th>
+              <th aria-label={t('Actions')}></th>
             </tr>
           </thead>
 
@@ -479,7 +481,7 @@ function Clients() {
                     type="checkbox"
                     checked={selectedIds.includes(client.id)}
                     onChange={() => toggleOne(client.id)}
-                    aria-label={`Select ${client.name}`}
+                    aria-label={t('Select {name}', { name: client.name })}
                   />
                 </td>
                 <td>
@@ -488,8 +490,8 @@ function Clients() {
                   </button>
                   <div className="client-meta">
                     {client.type === 'business'
-                      ? `Business, ${client.industry ? client.industry + ', ' : ''}${client.location}`
-                      : `Individual, ${client.location}`}
+                      ? `${t('Business')}, ${client.industry ? client.industry + ', ' : ''}${client.location}`
+                      : `${t('Individual')}, ${client.location}`}
                   </div>
                 </td>
 
@@ -507,7 +509,7 @@ function Clients() {
 
                 <td>
                   <span className={`status-badge status-${client.status}`}>
-                    {statusLabels[client.status]}
+                    {t(statusLabels[client.status])}
                   </span>
                 </td>
 
@@ -517,8 +519,8 @@ function Clients() {
                   <button
                     className="icon-button"
                     onClick={() => openEditModal(client)}
-                    aria-label={`Edit ${client.name}`}
-                    title="Edit"
+                    aria-label={t('Edit {name}', { name: client.name })}
+                    title={t('Edit')}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 20h9" />
@@ -528,8 +530,8 @@ function Clients() {
                   <button
                     className="icon-button icon-button-danger"
                     onClick={() => deleteClients([client.id])}
-                    aria-label={`Delete ${client.name}`}
-                    title="Delete"
+                    aria-label={t('Delete {name}', { name: client.name })}
+                    title={t('Delete')}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M3 6h18" />
@@ -544,10 +546,10 @@ function Clients() {
           </tbody>
         </table>
 
-        {isLoading && <p className="empty-state">Loading clients...</p>}
+        {isLoading && <p className="empty-state">{t('Loading clients...')}</p>}
         {loadError && <p className="empty-state">{loadError}</p>}
         {!isLoading && !loadError && visibleClients.length === 0 && (
-          <p className="empty-state">No clients match these filters.</p>
+          <p className="empty-state">{t('No clients match these filters.')}</p>
         )}
       </div>
 

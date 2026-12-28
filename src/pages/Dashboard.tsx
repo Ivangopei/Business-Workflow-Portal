@@ -7,8 +7,10 @@ import type { FollowUp } from '../data/followUps'
 import type { Settings } from '../data/settings'
 import type { Task, TaskPriority } from '../data/tasks'
 import { formatDate, formatTime, toDateInput } from '../dates'
+import { t } from '../i18n'
+import type { Text } from '../i18n'
 
-const priorityLabels: Record<TaskPriority, string> = {
+const priorityLabels: Record<TaskPriority, Text> = {
   high: 'High priority',
   medium: 'Medium priority',
   low: 'Low priority',
@@ -16,7 +18,7 @@ const priorityLabels: Record<TaskPriority, string> = {
 
 const MAX_ROWS = 5 // per section, the rest is behind "View all"
 
-function greeting(): string {
+function greeting(): Text {
   const hour = new Date().getHours()
   if (hour < 12) return 'Good morning'
   if (hour < 18) return 'Good afternoon'
@@ -35,7 +37,7 @@ function Section({ title, link, emptyText, rows }: SectionProps) {
     <section className="dashboard-section">
       <div className="section-header">
         <h3>{title}</h3>
-        <Link className="section-link" to={link}>View all</Link>
+        <Link className="section-link" to={link}>{t('View all')}</Link>
       </div>
 
       <div className="dashboard-card">
@@ -55,11 +57,11 @@ function TaskRow({ task }: { task: Task }) {
           {task.overdue && task.due_date && (
             <>
               <span className="task-separator">·</span>
-              <span className="due-overdue">Due {formatDate(task.due_date)}</span>
+              <span className="due-overdue">{t('Due {date}', { date: formatDate(task.due_date) })}</span>
             </>
           )}
           <span className="task-separator">·</span>
-          <span className={`priority-${task.priority}`}>{priorityLabels[task.priority]}</span>
+          <span className={`priority-${task.priority}`}>{t(priorityLabels[task.priority])}</span>
         </span>
       </div>
     </div>
@@ -68,7 +70,7 @@ function TaskRow({ task }: { task: Task }) {
 
 function FollowUpRow({ followUp }: { followUp: FollowUp }) {
   const due = new Date(followUp.due_at)
-  const day = followUp.due_group === 'today' ? 'Today' : formatDate(toDateInput(due))
+  const day = followUp.due_group === 'today' ? t('Today') : formatDate(toDateInput(due))
 
   return (
     <div className="follow-up-row">
@@ -77,7 +79,7 @@ function FollowUpRow({ followUp }: { followUp: FollowUp }) {
         <span className="follow-up-company">{followUp.company}</span>
         <span className="follow-up-description">{followUp.subject}</span>
         <span className={followUp.due_group === 'overdue' ? 'follow-up-due due-overdue' : 'follow-up-due'}>
-          {followUp.due_group === 'overdue' && 'Overdue, '}
+          {followUp.due_group === 'overdue' && `${t('Overdue')}, `}
           {day}, {formatTime(due)}
         </span>
       </div>
@@ -94,12 +96,12 @@ function WaitingRow({ task, suggestFollowUp }: { task: Task; suggestFollowUp: bo
     <div className="waiting-row">
       <div className="waiting-content">
         <span className="waiting-company">{task.waiting_on}, {task.client}</span>
-        <span className="waiting-for">Waiting for: {task.title}</span>
+        <span className="waiting-for">{t('Waiting for: {title}', { title: task.title })}</span>
         <span className="waiting-since">
-          {days === 0 ? 'Since today' : `Waiting ${days} ${days === 1 ? 'day' : 'days'}`}
-          {task.due_date && `, due ${formatDate(task.due_date)}`}
+          {days === 0 ? t('Since today') : t('Waiting {count} days', { count: days })}
+          {task.due_date && `, ${t('due {date}', { date: formatDate(task.due_date) })}`}
         </span>
-        {suggestFollowUp && <Link className="section-link" to={link}>Plan a follow-up</Link>}
+        {suggestFollowUp && <Link className="section-link" to={link}>{t('Plan a follow-up')}</Link>}
       </div>
     </div>
   )
@@ -109,7 +111,7 @@ function Dashboard({ user }: { user: User }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [followUps, setFollowUps] = useState<FollowUp[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [message, setMessage] = useState<string | null>('Loading...')
+  const [message, setMessage] = useState<string | null>(t('Loading...'))
 
   useEffect(() => {
     Promise.all([
@@ -123,7 +125,7 @@ function Dashboard({ user }: { user: User }) {
         setFollowUps(allFollowUps)
         setMessage(null)
       })
-      .catch(() => setMessage('Could not load the dashboard.'))
+      .catch(() => setMessage(t('Could not load the dashboard.')))
   }, [])
 
   const today = settings?.today // in the business's time zone
@@ -140,7 +142,7 @@ function Dashboard({ user }: { user: User }) {
     return !isPlanned && (task.waiting_days ?? 0) >= (settings?.waiting_days ?? Infinity)
   }
 
-  const summary = [
+  const summary: { label: Text; count: number }[] = [
     { label: 'Open Tasks', count: openTasks.length },
     { label: 'Due Today', count: todayTasks.length },
     { label: 'Follow-ups This Week', count: dueFollowUps.length },
@@ -151,7 +153,7 @@ function Dashboard({ user }: { user: User }) {
     <div className="dashboard-page">
 
       <div className="dashboard-header">
-        <h2>{greeting()}, {user.name}. Here's what needs your attention.</h2>
+        <h2>{t(greeting())}, {user.name}. {t("Here's what needs your attention.")}</h2>
       </div>
 
       {message ? (
@@ -161,7 +163,7 @@ function Dashboard({ user }: { user: User }) {
           <div className="summary-grid">
             {summary.map((card) => (
               <div className="summary-card" key={card.label}>
-                <span className="summary-label">{card.label}</span>
+                <span className="summary-label">{t(card.label)}</span>
                 <span className="summary-number">{card.count}</span>
               </div>
             ))}
@@ -169,30 +171,30 @@ function Dashboard({ user }: { user: User }) {
 
           <div className="dashboard-grid">
             <Section
-              title="Today's Tasks"
+              title={t("Today's Tasks")}
               link="/tasks"
-              emptyText="Nothing due today."
+              emptyText={t('Nothing due today.')}
               rows={todayTasks.map((task) => <TaskRow task={task} key={task.id} />)}
             />
             <Section
-              title="Follow-ups"
+              title={t('Follow-ups')}
               link="/follow-ups"
-              emptyText="No follow-ups this week."
+              emptyText={t('No follow-ups this week.')}
               rows={dueFollowUps.map((item) => <FollowUpRow followUp={item} key={item.id} />)}
             />
           </div>
 
           <div className="dashboard-grid">
             <Section
-              title="Overdue Tasks"
+              title={t('Overdue Tasks')}
               link="/tasks"
-              emptyText="Nothing is overdue."
+              emptyText={t('Nothing is overdue.')}
               rows={overdueTasks.map((task) => <TaskRow task={task} key={task.id} />)}
             />
             <Section
-              title="Waiting On"
+              title={t('Waiting On')}
               link="/tasks"
-              emptyText="Not waiting on anyone."
+              emptyText={t('Not waiting on anyone.')}
               rows={waitingTasks.map((task) => (
                 <WaitingRow task={task} suggestFollowUp={shouldFollowUp(task)} key={task.id} />
               ))}

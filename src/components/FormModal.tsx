@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { t } from '../i18n'
 
 type FormModalProps = {
   title: string
@@ -24,7 +25,7 @@ function FormModal({ title, saveLabel, loadError, onClose, onSave, children }: F
     try {
       await onSave(form)
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Could not save')
+      setSaveError(err instanceof Error ? err.message : t('Could not save'))
       setIsSaving(false)
     }
   }
@@ -41,7 +42,7 @@ function FormModal({ title, saveLabel, loadError, onClose, onSave, children }: F
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div className="modal-header">
           <h3 id="modal-title">{title}</h3>
-          <button className="modal-close" onClick={onClose} aria-label="Close">×</button>
+          <button className="modal-close" onClick={onClose} aria-label={t('Close')}>×</button>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -50,8 +51,8 @@ function FormModal({ title, saveLabel, loadError, onClose, onSave, children }: F
           {error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
-            <button type="submit" disabled={isSaving}>{isSaving ? 'Saving...' : saveLabel}</button>
+            <button type="button" className="secondary-button" onClick={onClose}>{t('Cancel')}</button>
+            <button type="submit" disabled={isSaving}>{isSaving ? t('Saving...') : saveLabel}</button>
           </div>
         </form>
       </div>
