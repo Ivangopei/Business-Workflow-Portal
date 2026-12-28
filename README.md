@@ -46,7 +46,7 @@ The texts are in `src/i18n`, with the English text as the key. To add one, use `
 
 The News page collects articles about H-2A, H-2B and EB-3 from government sites, immigration lawyers and farm organizations. The sources are in `server/app/news_sources.py`, and the links under "Guides and tools" are in `src/data/newsGuides.ts`.
 
-Opening the page checks each source at most once an hour. Articles are kept for a year, and saved ones for as long as they're saved. If a site can't be reached, its older articles stay and the page says so. For articles from other sites, only the title, a short excerpt and the link are kept.
+While the page is open, each source is checked every 5 to 15 minutes, and new articles appear without a refresh. Each source's `minutes` says how often. Nothing is checked while nobody has the page open. Articles are kept for a year, and saved ones for as long as they're saved. If a site can't be reached, its older articles stay and the page says so. For articles from other sites, only the title, a short excerpt and the link are kept.
 
 To add a source with an RSS feed, add it to `SOURCES`.
 

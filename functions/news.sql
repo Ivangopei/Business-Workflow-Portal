@@ -40,17 +40,38 @@ AS $$
 $$;
 
 
--- returns the sources that weren't checked in the last p_minutes, and marks them as checked now.
--- a source that failed is tried again after 5 minutes.
-CREATE OR REPLACE FUNCTION news_start_check(p_sources TEXT[], p_minutes INTEGER)
+-- the older version, with one waiting time for every source
+DROP FUNCTION IF EXISTS news_start_check(TEXT[], INTEGER);
+
+-- returns the sources whose turn it is, and marks them as checked now.
+-- each source has its own minutes. one that failed waits at least p_failed_minutes.
+CREATE OR REPLACE FUNCTION news_start_check(p_sources TEXT[], p_minutes INTEGER[], p_failed_minutes INTEGER)
 RETURNS TABLE (source TEXT)
 LANGUAGE sql
 AS $$
+  WITH waits AS (
+    SELECT w.source, w.minutes FROM unnest(p_sources, p_minutes) AS w (source, minutes)
+  )
   INSERT INTO news_checks AS c (source)
-  SELECT unnest(p_sources)
+  SELECT w.source
+    FROM waits w
+    LEFT JOIN news_checks last ON last.source = w.source
+   WHERE last.source IS NULL
+      OR last.checked_at <= now() - make_interval(
+           mins => CASE WHEN last.worked THEN w.minutes ELSE GREATEST(w.minutes, p_failed_minutes) END)
   ON CONFLICT ON CONSTRAINT news_checks_pkey DO UPDATE SET checked_at = now()
-   WHERE c.checked_at < now() - make_interval(mins => CASE WHEN c.worked THEN p_minutes ELSE LEAST(p_minutes, 5) END)
+   WHERE c.checked_at < now() - interval '1 minute'  -- another page got here first
   RETURNING c.source;
+$$;
+
+
+-- goes up when a new article is saved
+CREATE OR REPLACE FUNCTION news_newest_id()
+RETURNS INTEGER
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT COALESCE(max(a.id), 0) FROM news_articles a;
 $$;
 
 

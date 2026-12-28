@@ -87,37 +87,41 @@ def one_article(user, monkeypatch):
         return [news_sources.make_article("https://www.uscis.gov/a", "H-2B cap reached", "", TODAY)]
 
     monkeypatch.setattr(news, "fetch_source", answer)
-    assert user.post("/api/news/refresh").json() == {"added": 1}
-    return user.get("/api/news").json()["articles"][0]
+    refresh = user.post("/api/news/refresh").json()
+    article = user.get("/api/news").json()["articles"][0]
+    assert refresh == {"checked": len(news.SOURCES), "newest_id": article["id"]}
+    return article
 
 
 def test_refresh(user, one_article, monkeypatch):
+    asked = []
+    monkeypatch.setattr(news, "fetch_source", lambda key: asked.append(key) or [])
+
+    def refresh_after(minutes, url="/api/news/refresh"):
+        asked.clear()
+        with get_connection() as conn:
+            conn.execute("UPDATE news_checks SET checked_at = now() - make_interval(mins => %s)", (minutes,))
+        user.post(url)
+        return set(asked)
+
+    # only uscis worked the first time. the others get a longer break.
     sources = {source["key"]: source for source in user.get("/api/news").json()["sources"]}
     assert sources["uscis"]["worked"] and not sources["dol"]["worked"]
+    assert refresh_after(0) == set()
+    assert refresh_after(6) == {"uscis"}
+    assert refresh_after(16) == set(sources)
 
-    def not_yet(key):
-        raise AssertionError("asked again too soon")
+    # now all of them work, so each one goes at its own pace
+    assert refresh_after(6) == {"uscis", "dol", "jd-supra"}
+    assert refresh_after(1, "/api/news/refresh?now=true") == set()
+    assert refresh_after(3, "/api/news/refresh?now=true") == set(sources)
 
-    monkeypatch.setattr(news, "fetch_source", not_yet)
-    assert user.post("/api/news/refresh").json() == {"added": 0}
-    assert user.post("/api/news/refresh?now=true").json() == {"added": 0}
-
-    # the sites that failed are tried again sooner than the one that worked
-    asked = []
-    with get_connection() as conn:
-        conn.execute("UPDATE news_checks SET checked_at = now() - interval '10 minutes'")
-    monkeypatch.setattr(news, "fetch_source", lambda key: asked.append(key) or [])
-    user.post("/api/news/refresh")
-    assert set(asked) == set(sources) - {"uscis"}
-
-    # an hour later every site is down. the article stays.
+    # every site is down. the article stays.
     def down(key):
         raise OSError
 
-    with get_connection() as conn:
-        conn.execute("UPDATE news_checks SET checked_at = now() - interval '2 hours'")
     monkeypatch.setattr(news, "fetch_source", down)
-    assert user.post("/api/news/refresh").json() == {"added": 0}
+    refresh_after(16)
     after = user.get("/api/news").json()
     assert after["articles"] == [one_article]
     assert not any(source["worked"] for source in after["sources"])

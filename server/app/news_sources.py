@@ -11,6 +11,8 @@ from xml.etree import ElementTree
 # and nothing about a client is ever sent to any of them.
 #
 # group: official (government), legal (immigration lawyers), farm (farm press and universities)
+# minutes: how long to wait before asking again. the official sites are asked most often, and
+#          smaller sites, big pages and sites that keep their answer for a while less often.
 # site:  links that lead anywhere else are dropped
 # feeds: rss feeds to read. a feed can be about one program,
 #        and "keep" has the words an article needs. without it, everything is kept.
@@ -27,11 +29,11 @@ FARM = re.compile(WORK.pattern + r"|\bICE\b|(?i:immigra|farm wage|minimum wage)"
 
 SOURCES = {
     "federal-register": {
-        "name": "Federal Register", "group": "official",
+        "name": "Federal Register", "group": "official", "minutes": 15,
         "home": "https://www.federalregister.gov/", "site": "federalregister.gov",
     },
     "uscis": {
-        "name": "USCIS", "group": "official",
+        "name": "USCIS", "group": "official", "minutes": 5,
         "home": "https://www.uscis.gov/newsroom/all-news", "site": "uscis.gov",
         "feeds": {
             "https://www.uscis.gov/news/rss-feed/22984": {},  # alerts: fees, forms, visa caps
@@ -39,16 +41,16 @@ SOURCES = {
         },
     },
     "dol-foreign-labor": {
-        "name": "DOL Foreign Labor Certification", "group": "official",
+        "name": "DOL Foreign Labor Certification", "group": "official", "minutes": 10,
         "home": "https://www.dol.gov/agencies/eta/foreign-labor/news", "site": "dol.gov",
     },
     "dol": {
-        "name": "DOL news releases", "group": "official",
+        "name": "DOL news releases", "group": "official", "minutes": 5,
         "home": "https://www.dol.gov/newsroom/releases", "site": "dol.gov",
         "feeds": {"https://www.dol.gov/rss/releases.xml": {"keep": WORK}},
     },
     "jd-supra": {
-        "name": "JD Supra (law firms)", "group": "legal",
+        "name": "JD Supra (law firms)", "group": "legal", "minutes": 5,
         "home": "https://www.jdsupra.com/topics/h-2a/", "site": "jdsupra.com",
         # each feed is about one program
         "feeds": {
@@ -58,17 +60,17 @@ SOURCES = {
         },
     },
     "greenberg-traurig": {
-        "name": "Greenberg Traurig", "group": "legal",
+        "name": "Greenberg Traurig", "group": "legal", "minutes": 10,
         "home": "https://www.gtlaw-insidebusinessimmigration.com/", "site": "gtlaw-insidebusinessimmigration.com",
         "feeds": {"https://www.gtlaw-insidebusinessimmigration.com/feed/": {"keep": WORK}},
     },
     "murthy": {
-        "name": "Murthy Law Firm", "group": "legal",
+        "name": "Murthy Law Firm", "group": "legal", "minutes": 10,
         "home": "https://www.murthy.com/", "site": "murthy.com",
         "feeds": {"https://www.murthy.com/feed/": {"keep": WORK}},
     },
     "ag-law-center": {
-        "name": "National Agricultural Law Center", "group": "farm",
+        "name": "National Agricultural Law Center", "group": "farm", "minutes": 15,
         "home": "https://nationalaglawcenter.org/category/immigration/", "site": "nationalaglawcenter.org",
         "feeds": {
             "https://nationalaglawcenter.org/category/immigration/feed/": {"keep": FARM},
@@ -76,17 +78,17 @@ SOURCES = {
         },
     },
     "cornell": {
-        "name": "Cornell Ag Workforce", "group": "farm",
+        "name": "Cornell Ag Workforce", "group": "farm", "minutes": 15,
         "home": "https://agworkforce.cals.cornell.edu/", "site": "agworkforce.cals.cornell.edu",
         "feeds": {"https://agworkforce.cals.cornell.edu/feed/": {"keep": FARM}},
     },
     "farm-policy-news": {
-        "name": "Farm Policy News", "group": "farm",
+        "name": "Farm Policy News", "group": "farm", "minutes": 15,
         "home": "https://farmpolicynews.illinois.edu/category/areas/immigration/", "site": "farmpolicynews.illinois.edu",
         "feeds": {"https://farmpolicynews.illinois.edu/category/areas/immigration/feed/": {}},
     },
     "western-growers": {
-        "name": "Western Growers", "group": "farm",
+        "name": "Western Growers", "group": "farm", "minutes": 15,
         "home": "https://www.wga.com/news/", "site": "wga.com",
         "feeds": {"https://www.wga.com/feed/": {"keep": FARM}},
     },
