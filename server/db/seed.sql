@@ -1,5 +1,8 @@
 -- Dummy data
 -- Dates are written relative to CURRENT_DATE, so "due today" is always today.
+-- load it last, after the functions.
+
+SET atlas.skip_activity = 'on';  -- don't fill the history with all of this
 
 INSERT INTO clients (name, type, industry, location, status) VALUES
   ('ABC Manufacturing',  'business',   'Manufacturing',     'Wilmington, DE',  'active'),      -- 1
@@ -76,3 +79,18 @@ INSERT INTO documents (client_id, name, category, status, file_name, file_size_b
   (5, 'Service agreement',          'Contract',  'missing',  NULL, NULL, CURRENT_DATE - 25, NULL, NULL),
   (5, 'W-9 tax form',               'Tax',       'missing',  NULL, NULL, CURRENT_DATE - 25, NULL, NULL),
   (7, 'Work experience letters',    'Form',      'waiting',  NULL, NULL, CURRENT_DATE - 5,  NULL, NULL);
+
+-- different waiting times, so some of them suggest a follow-up
+UPDATE tasks SET waiting_since = CURRENT_DATE - 5 WHERE status = 'waiting' AND client_id IN (2, 7);
+UPDATE tasks SET waiting_since = CURRENT_DATE - 1 WHERE status = 'waiting' AND client_id IN (3, 4);
+
+INSERT INTO activity (happened_at, type, action, target, context, detail, client_id, user_name) VALUES
+  (CURRENT_DATE - 6 + TIME '09:10', 'client',    'Changed status of', 'XYZ Logistics', 'Business, active to waiting', NULL, 2, 'Sample user'),
+  (CURRENT_DATE - 5 + TIME '10:30', 'client',    'Added client', 'Acme Construction', 'Business', NULL, 5, 'Sample user'),
+  (CURRENT_DATE - 5 + TIME '11:00', 'task',      'Completed task', 'Send welcome email to David Lee', 'Acme Construction', NULL, 5, 'Sample user'),
+  (CURRENT_DATE - 4 + TIME '14:10', 'contact',   'Added contact', 'David Lee', 'Acme Construction', NULL, 5, 'Sample user'),
+  (CURRENT_DATE - 1 + TIME '11:30', 'follow-up', 'Scheduled follow-up', 'Weekly hiring check-in', 'John Smith, ABC Manufacturing', NULL, 1, 'Sample user'),
+  (CURRENT_DATE - 1 + TIME '16:20', 'project',   'Edited project', 'Global Foods Expansion', 'Global Foods', NULL, 3, 'Sample user'),
+  (CURRENT_DATE     + TIME '00:05', 'note',      'Wrote a note about', 'Global Foods', NULL, 'Start dates are waiting on HR approval. Expect an answer today.', 3, 'Sample user');
+
+RESET atlas.skip_activity;

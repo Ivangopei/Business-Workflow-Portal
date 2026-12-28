@@ -3,6 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app import storage
 from app.db import get_connection
 
 router = APIRouter(prefix="/api/clients", tags=["clients"])
@@ -24,7 +25,10 @@ def list_clients():
             string_agg(DISTINCT p.program, ', ') AS programs,
             (SELECT COUNT(*)
                FROM tasks t
-              WHERE t.client_id = c.id AND t.status <> 'done') AS open_tasks
+              WHERE t.client_id = c.id AND t.status <> 'done') AS open_tasks,
+            COALESCE((SELECT MAX(a.happened_at)
+                        FROM activity a
+                       WHERE a.client_id = c.id), c.created_at) AS last_activity
         FROM clients c
         LEFT JOIN contacts ct ON ct.client_id = c.id AND ct.is_primary
         LEFT JOIN projects p  ON p.client_id = c.id
@@ -103,3 +107,4 @@ def delete_client(client_id: int):
 
     if not deleted:
         raise HTTPException(status_code=404, detail="Client not found")
+    storage.delete_old_files()

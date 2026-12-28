@@ -8,3 +8,6 @@
 \ir tasks.sql
 \ir follow_ups.sql
 \ir documents.sql
+\ir activity.sql
+\ir settings.sql
+\ir search.sql

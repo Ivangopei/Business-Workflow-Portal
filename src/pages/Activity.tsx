@@ -1,33 +1,33 @@
-type ActivityType = 'task' | 'follow-up' | 'client' | 'contact' | 'project' | 'note'
-type ActivityDay = 'today' | 'yesterday' | 'earlier'
+import { useEffect, useState } from 'react'
+import { getData, sendData } from '../api'
+import FormModal from '../components/FormModal'
+import { formatDate, formatTime, toDateInput } from '../dates'
 
+type ActivityType = 'task' | 'follow-up' | 'client' | 'contact' | 'project' | 'document' | 'note'
+
+// one row from GET /api/activity
 type ActivityEvent = {
   id: number
+  happened_at: string
   type: ActivityType
-  day: ActivityDay
-  time: string
   action: string
   target: string
-  context: string
-  detail?: string
+  context: string | null
+  detail: string | null
+  user_name: string | null
 }
 
-const activity: ActivityEvent[] = [
-  { id: 1, type: 'task', day: 'today', time: '10:15 AM', action: 'Started task', target: 'Call John Smith about open positions', context: 'ABC Manufacturing Hiring' },
-  { id: 2, type: 'note', day: 'today', time: '9:40 AM', action: 'Logged a call with', target: 'Mike Johnson', context: 'Global Foods', detail: 'Start dates are waiting on HR approval. Expect an answer today.' },
-  { id: 3, type: 'task', day: 'today', time: '9:05 AM', action: 'Marked as waiting on Sarah Miller', target: 'Get signed job descriptions', context: 'XYZ Logistics Recruitment' },
-  { id: 4, type: 'project', day: 'yesterday', time: '4:20 PM', action: 'Updated progress on', target: 'Global Foods Expansion', context: '9 of 15 tasks completed' },
-  { id: 5, type: 'contact', day: 'yesterday', time: '2:10 PM', action: 'Added contact', target: 'David Lee', context: 'Acme Construction' },
-  { id: 6, type: 'follow-up', day: 'yesterday', time: '11:30 AM', action: 'Scheduled follow-up', target: 'Weekly hiring check-in', context: 'John Smith, ABC Manufacturing' },
-  { id: 7, type: 'task', day: 'earlier', time: 'Sep 24', action: 'Completed task', target: 'Send welcome email to David Lee', context: 'Acme Construction' },
-  { id: 8, type: 'client', day: 'earlier', time: 'Sep 24', action: 'Added client', target: 'Acme Construction', context: 'Status set to Onboarding' },
-  { id: 9, type: 'client', day: 'earlier', time: 'Sep 22', action: 'Changed status of', target: 'XYZ Logistics', context: 'Active to Waiting on client' },
-]
+const PAGE_SIZE = 50 // same as activity_list
 
-const days: { key: ActivityDay; label: string }[] = [
-  { key: 'today', label: 'Today' },
-  { key: 'yesterday', label: 'Yesterday' },
-  { key: 'earlier', label: 'Earlier' },
+const tabs: { value: ActivityType | ''; label: string }[] = [
+  { value: '', label: 'All' },
+  { value: 'client', label: 'Clients' },
+  { value: 'contact', label: 'Contacts' },
+  { value: 'project', label: 'Projects' },
+  { value: 'task', label: 'Tasks' },
+  { value: 'follow-up', label: 'Follow-ups' },
+  { value: 'document', label: 'Documents' },
+  { value: 'note', label: 'Notes' },
 ]
 
 const typeLabels: Record<ActivityType, string> = {
@@ -36,70 +36,214 @@ const typeLabels: Record<ActivityType, string> = {
   client: 'Client',
   contact: 'Contact',
   project: 'Project',
+  document: 'Document',
   note: 'Note',
 }
 
+function dayLabel(event: ActivityEvent): string {
+  const day = toDateInput(new Date(event.happened_at))
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  if (day === toDateInput(new Date())) return 'Today'
+  if (day === toDateInput(yesterday)) return 'Yesterday'
+  return formatDate(day)
+}
+
+type NoteModalProps = {
+  onClose: () => void
+  onSaved: () => Promise<void>
+}
+
+function NoteModal({ onClose, onSaved }: NoteModalProps) {
+  const [clients, setClients] = useState<{ id: number; name: string }[]>([])
+  const [clientId, setClientId] = useState('')
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    getData<{ id: number; name: string }[]>('/api/clients')
+      .then(setClients)
+      .catch(() => setLoadError('Could not load clients.'))
+  }, [])
+
+  async function handleSave(form: FormData) {
+    await sendData('POST', '/api/activity/notes', {
+      client_id: Number(clientId),
+      text: String(form.get('text')).trim(),
+    })
+    await onSaved()
+  }
+
+  return (
+    <FormModal title="Add note" saveLabel="Add note" loadError={loadError} onClose={onClose} onSave={handleSave}>
+      <div className="form-field">
+        <label htmlFor="note-client">Client</label>
+        <select id="note-client" value={clientId} onChange={(event) => setClientId(event.target.value)} required>
+          <option value="" disabled>Pick a client</option>
+          {clients.map((client) => (
+            <option value={client.id} key={client.id}>{client.name}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="form-field">
+        <label htmlFor="note-text">Note</label>
+        <textarea
+          id="note-text"
+          name="text"
+          rows={5}
+          maxLength={2000}
+          placeholder="e.g. Called about start dates. They'll answer on Friday."
+          required
+        />
+      </div>
+    </FormModal>
+  )
+}
+
 function Activity() {
+  const [events, setEvents] = useState<ActivityEvent[]>([])
+  const [message, setMessage] = useState<string | null>('Loading activity...')
+  const [hasMore, setHasMore] = useState(false)
+  const [type, setType] = useState<ActivityType | ''>('')
+  const [searchText, setSearchText] = useState('')
+  const [isModalOpen, setIsModalOpen] = useState(false)
+
+  function fetchPage(beforeId?: number) {
+    const params = new URLSearchParams()
+    if (type) params.set('type', type)
+    if (searchText.trim()) params.set('search', searchText.trim())
+    if (beforeId) params.set('before_id', String(beforeId))
+    return getData<ActivityEvent[]>(`/api/activity?${params}`)
+  }
+
+  function showFirstPage(rows: ActivityEvent[]) {
+    setEvents(rows)
+    setHasMore(rows.length === PAGE_SIZE)
+    setMessage(rows.length === 0 ? 'No activity to show.' : null)
+  }
+
+  useEffect(() => {
+    let isCurrent = true
+    // wait until the typing stops
+    const timer = setTimeout(() => {
+      fetchPage()
+        .then((rows) => isCurrent && showFirstPage(rows))
+        .catch(() => isCurrent && setMessage('Could not load the activity.'))
+    }, 200)
+    return () => {
+      isCurrent = false
+      clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, searchText])
+
+  async function showOlder() {
+    try {
+      const older = await fetchPage(events[events.length - 1].id)
+      setEvents([...events, ...older])
+      setHasMore(older.length === PAGE_SIZE)
+    } catch {
+      window.alert('Could not load older activity. Try again.')
+    }
+  }
+
+  async function deleteNote(note: ActivityEvent) {
+    if (!window.confirm(`Delete this note about ${note.target}?`)) return
+    try {
+      await sendData('DELETE', `/api/activity/notes/${note.id}`)
+      showFirstPage(await fetchPage())
+    } catch {
+      window.alert('Could not delete the note. Refresh the page and try again.')
+    }
+  }
+
+  const days = [...new Set(events.map(dayLabel))]
+
   return (
     <div className="activity-page">
 
       <div className="page-header">
         <p className="page-description">
-          A history of changes across clients, projects, and tasks.
+          A history of changes and notes across all clients.
         </p>
+
+        <button onClick={() => setIsModalOpen(true)}>+ Add Note</button>
       </div>
 
       <div className="page-toolbar">
         <div className="status-tabs">
-          <button className="status-tab active">All</button>
-          <button className="status-tab">Tasks</button>
-          <button className="status-tab">Follow-ups</button>
-          <button className="status-tab">Clients</button>
-          <button className="status-tab">Notes</button>
+          {tabs.map((tab) => (
+            <button
+              key={tab.label}
+              className={type === tab.value ? 'status-tab active' : 'status-tab'}
+              onClick={() => setType(tab.value)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        <input type="text" placeholder="Search activity..." />
+        <input
+          type="text"
+          placeholder="Search activity..."
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+          aria-label="Search activity"
+        />
       </div>
 
-      {days.map((day) => {
-        const events = activity.filter((event) => event.day === day.key)
+      {message && <p className="empty-state">{message}</p>}
 
-        if (events.length === 0) {
-          return null
-        }
+      {!message && days.map((day) => (
+        <section className="activity-day" key={day}>
+          <h3 className="activity-day-title">{day}</h3>
 
-        return (
-          <section className="activity-day" key={day.key}>
-            <h3 className="activity-day-title">{day.label}</h3>
+          <div className="activity-card">
+            <ul className="activity-timeline">
+              {events.filter((event) => dayLabel(event) === day).map((event) => (
+                <li className="activity-item" key={event.id}>
+                  <span className={`activity-dot dot-${event.type}`} />
 
-            <div className="activity-card">
-              <ul className="activity-timeline">
-                {events.map((event) => (
-                  <li className="activity-item" key={event.id}>
-                    <span className={`activity-dot dot-${event.type}`} />
+                  <div className="activity-body">
+                    <p className="activity-text">
+                      {event.action} <strong>{event.target}</strong>
+                    </p>
 
-                    <div className="activity-body">
-                      <p className="activity-text">
-                        {event.action} <strong>{event.target}</strong>
-                      </p>
+                    <p className="activity-context">
+                      {[typeLabels[event.type], event.context, event.user_name && `by ${event.user_name}`]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </p>
 
-                      <p className="activity-context">
-                        {typeLabels[event.type]}, {event.context}
-                      </p>
+                    {event.detail && <p className="activity-detail">{event.detail}</p>}
 
-                      {event.detail && (
-                        <p className="activity-detail">{event.detail}</p>
-                      )}
-                    </div>
+                    {event.type === 'note' && (
+                      <button className="text-button" onClick={() => deleteNote(event)}>Delete note</button>
+                    )}
+                  </div>
 
-                    <span className="activity-time">{event.time}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )
-      })}
+                  <span className="activity-time">{formatTime(new Date(event.happened_at))}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ))}
+
+      {!message && hasMore && (
+        <button className="secondary-button" onClick={showOlder}>Show older</button>
+      )}
+
+      {isModalOpen && (
+        <NoteModal
+          onClose={() => setIsModalOpen(false)}
+          onSaved={async () => {
+            showFirstPage(await fetchPage())
+            setIsModalOpen(false)
+          }}
+        />
+      )}
 
     </div>
   )

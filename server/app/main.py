@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.db import get_connection
-from app.routes import auth, clients, contacts, documents, followups, projects, tasks
+from app.routes import activity, auth, clients, contacts, documents, followups, news, projects, search, settings, tasks
 from app.security import SIGNED_IN
 
 logger = logging.getLogger("atlas")
@@ -24,7 +24,7 @@ app = FastAPI(
 app.include_router(auth.router)
 
 # everything below needs a signed-in user
-for page in (clients, contacts, projects, tasks, followups, documents):
+for page in (clients, contacts, projects, tasks, followups, documents, activity, search, settings, news):
     app.include_router(page.router, dependencies=SIGNED_IN)
 
 
@@ -51,6 +51,13 @@ def refused_by_database(request: Request, error: psycopg.errors.RaiseException):
 @app.exception_handler(psycopg.errors.ForeignKeyViolation)
 def missing_record(request: Request, error: psycopg.errors.ForeignKeyViolation):
     return JSONResponse(status_code=400, content={"detail": "That client or contact no longer exists."})
+
+
+@app.exception_handler(psycopg.errors.UndefinedTable)
+@app.exception_handler(psycopg.errors.UndefinedFunction)
+def database_outdated(request: Request, error: psycopg.Error):
+    logger.error("database is missing something on %s: %s", request.url.path, error)
+    return JSONResponse(status_code=503, content={"detail": "The database needs an update. See the README."})
 
 
 @app.get("/api/health")

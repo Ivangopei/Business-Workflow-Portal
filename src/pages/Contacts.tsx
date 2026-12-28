@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { apiFetch, errorMessage } from '../api'
 
 // One row from GET /api/contacts
@@ -175,6 +176,7 @@ function ContactModal({ contact, onClose, onSave }: ContactModalProps) {
 }
 
 function Contacts() {
+  const [params] = useSearchParams()
   const [contacts, setContacts] = useState<Contact[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -183,7 +185,7 @@ function Contacts() {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
 
   const [companyFilter, setCompanyFilter] = useState('all')
-  const [searchText, setSearchText] = useState('')
+  const [searchText, setSearchText] = useState(params.get('q') ?? '') // filled in when coming from the search page
 
   // Every company that has contacts, each one only once, for the filter dropdown
   const companies = [...new Set(contacts.map((contact) => contact.company))]

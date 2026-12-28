@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app import storage
 from app.db import get_connection
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -58,3 +59,62 @@ def delete_document(document_id: int):
 
     if not deleted:
         raise HTTPException(status_code=404, detail="Document not found")
+    storage.delete_old_files()
+
+
+# uploading takes three steps, so big files don't have to pass through this api:
+# 1. start_upload gives the browser permission to send one file to the bucket
+# 2. the browser sends it there
+# 3. finish_upload checks what arrived and links it to the document
+class UploadInput(BaseModel):
+    file_name: str = Field(min_length=1, max_length=200)
+
+
+class FinishInput(UploadInput):
+    upload_id: str = Field(pattern="^[0-9a-f]{32}$")
+
+
+@router.post("/{document_id}/file/start")
+def start_upload(document_id: int, form: UploadInput):
+    return storage.start_upload(document_id, form.file_name)
+
+
+@router.post("/{document_id}/file/finish")
+def finish_upload(document_id: int, form: FinishInput):
+    path, size = storage.finish_upload(document_id, form.upload_id, form.file_name)
+
+    with get_connection() as conn:
+        found = conn.execute(
+            "SELECT documents_set_file(%s, %s, %s, %s) AS found", (document_id, path, form.file_name, size)
+        ).fetchone()["found"]
+
+    if not found:
+        storage.delete(path)
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    storage.delete_old_files()  # the one it replaced
+    return {"id": document_id}
+
+
+@router.get("/{document_id}/file")
+def open_file(document_id: int):
+    storage.check_is_on()
+    with get_connection() as conn:
+        file = conn.execute("SELECT * FROM documents_open_file(%s)", (document_id,)).fetchone()
+
+    if file is None:
+        raise HTTPException(status_code=404, detail="This document has no file")
+
+    return {"url": storage.download_link(file["file_path"], file["file_name"])}
+
+
+@router.delete("/{document_id}/file", status_code=204)
+def remove_file(document_id: int):
+    with get_connection() as conn:
+        removed = conn.execute(
+            "SELECT documents_remove_file(%s) AS removed", (document_id,)
+        ).fetchone()["removed"]
+
+    if not removed:
+        raise HTTPException(status_code=404, detail="This document has no file")
+    storage.delete_old_files()

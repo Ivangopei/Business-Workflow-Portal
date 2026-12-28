@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api'
+import { formatDate, toDateInput } from '../dates'
 
 type ClientType = 'business' | 'individual'
 type ClientStatus = 'active' | 'waiting' | 'onboarding'
@@ -32,6 +34,7 @@ type ApiClient = {
   primary_phone: string | null
   programs: string | null // e.g. "h2a, h2b"
   open_tasks: number
+  last_activity: string
 }
 
 // What the Add / Edit client form sends to the API
@@ -62,7 +65,7 @@ function toClient(row: ApiClient): Client {
     status: row.status,
     programs: row.programs ? (row.programs.split(', ') as Program[]) : [],
     openTasks: Number(row.open_tasks),
-    lastActivity: '—', // not tracked yet
+    lastActivity: formatDate(toDateInput(new Date(row.last_activity))),
   }
 }
 
@@ -255,6 +258,7 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
 }
 
 function Clients() {
+  const [params] = useSearchParams()
   const [clients, setClients] = useState<Client[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -265,7 +269,7 @@ function Clients() {
   const [activeProgram, setActiveProgram] = useState<Program | 'all'>('all')
   const [statusFilter, setStatusFilter] = useState<ClientStatus | 'all'>('all')
   const [typeFilter, setTypeFilter] = useState<ClientType | 'all'>('all')
-  const [searchText, setSearchText] = useState('')
+  const [searchText, setSearchText] = useState(params.get('q') ?? '') // filled in when coming from the search page
 
   const search = searchText.trim().toLowerCase()
 

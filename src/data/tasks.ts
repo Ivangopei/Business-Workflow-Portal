@@ -15,6 +15,7 @@ export type Task = {
   due_date: string | null // "2026-10-19"
   overdue: boolean | null
   waiting_on: string | null
+  waiting_days: number | null // since it started waiting
 }
 
 // What POST /api/tasks expects

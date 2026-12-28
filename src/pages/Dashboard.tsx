@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { getData } from '../api'
 import type { User } from '../api'
 import type { FollowUp } from '../data/followUps'
+import type { Settings } from '../data/settings'
 import type { Task, TaskPriority } from '../data/tasks'
 import { formatDate, formatTime, toDateInput } from '../dates'
 
@@ -84,13 +85,21 @@ function FollowUpRow({ followUp }: { followUp: FollowUp }) {
   )
 }
 
-function WaitingRow({ task }: { task: Task }) {
+// suggestFollowUp = it has waited too long and nothing is planned with that contact
+function WaitingRow({ task, suggestFollowUp }: { task: Task; suggestFollowUp: boolean }) {
+  const days = task.waiting_days ?? 0
+  const link = `/follow-ups?new=1&contact=${task.waiting_on_contact_id}&subject=${encodeURIComponent(task.title)}`
+
   return (
     <div className="waiting-row">
       <div className="waiting-content">
         <span className="waiting-company">{task.waiting_on}, {task.client}</span>
         <span className="waiting-for">Waiting for: {task.title}</span>
-        {task.due_date && <span className="waiting-since">Due {formatDate(task.due_date)}</span>}
+        <span className="waiting-since">
+          {days === 0 ? 'Since today' : `Waiting ${days} ${days === 1 ? 'day' : 'days'}`}
+          {task.due_date && `, due ${formatDate(task.due_date)}`}
+        </span>
+        {suggestFollowUp && <Link className="section-link" to={link}>Plan a follow-up</Link>}
       </div>
     </div>
   )
@@ -99,11 +108,17 @@ function WaitingRow({ task }: { task: Task }) {
 function Dashboard({ user }: { user: User }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [followUps, setFollowUps] = useState<FollowUp[]>([])
+  const [settings, setSettings] = useState<Settings | null>(null)
   const [message, setMessage] = useState<string | null>('Loading...')
 
   useEffect(() => {
-    Promise.all([getData<Task[]>('/api/tasks'), getData<FollowUp[]>('/api/followups')])
-      .then(([allTasks, allFollowUps]) => {
+    Promise.all([
+      getData<Task[]>('/api/tasks'),
+      getData<FollowUp[]>('/api/followups'),
+      getData<Settings>('/api/settings'),
+    ])
+      .then(([allTasks, allFollowUps, allSettings]) => {
+        setSettings(allSettings)
         setTasks(allTasks)
         setFollowUps(allFollowUps)
         setMessage(null)
@@ -111,12 +126,19 @@ function Dashboard({ user }: { user: User }) {
       .catch(() => setMessage('Could not load the dashboard.'))
   }, [])
 
-  const today = toDateInput(new Date())
+  const today = settings?.today // in the business's time zone
   const openTasks = tasks.filter((task) => task.status !== 'done')
   const overdueTasks = openTasks.filter((task) => task.overdue)
   const todayTasks = openTasks.filter((task) => !task.overdue && task.due_date === today)
   const waitingTasks = openTasks.filter((task) => task.status === 'waiting')
   const dueFollowUps = followUps.filter((item) => ['overdue', 'today', 'this-week'].includes(item.due_group))
+
+  function shouldFollowUp(task: Task): boolean {
+    const isPlanned = followUps.some(
+      (item) => item.contact_id === task.waiting_on_contact_id && item.due_group !== 'completed' && item.due_group !== 'overdue',
+    )
+    return !isPlanned && (task.waiting_days ?? 0) >= (settings?.waiting_days ?? Infinity)
+  }
 
   const summary = [
     { label: 'Open Tasks', count: openTasks.length },
@@ -171,7 +193,9 @@ function Dashboard({ user }: { user: User }) {
               title="Waiting On"
               link="/tasks"
               emptyText="Not waiting on anyone."
-              rows={waitingTasks.map((task) => <WaitingRow task={task} key={task.id} />)}
+              rows={waitingTasks.map((task) => (
+                <WaitingRow task={task} suggestFollowUp={shouldFollowUp(task)} key={task.id} />
+              ))}
             />
           </div>
         </>

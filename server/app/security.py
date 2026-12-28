@@ -7,7 +7,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, HTTPException, Request
 
-from app.db import get_connection
+from app.db import current_user_name, get_connection
 
 COOKIE_NAME = "atlas_session"
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").lower() != "false"
@@ -77,5 +77,10 @@ def same_site_only(request: Request):
         raise HTTPException(status_code=403, detail="Request came from another site")
 
 
+async def remember_user(user: dict = Depends(current_user)):
+    """Lets the activity history show who made a change."""
+    current_user_name.set(user["name"])
+
+
 # every route with client data uses these two checks
-SIGNED_IN = [Depends(same_site_only), Depends(current_user)]
+SIGNED_IN = [Depends(same_site_only), Depends(remember_user)]

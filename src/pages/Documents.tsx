@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
-import { getData, sendData } from '../api'
+import { useEffect, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { getData, sendData, uploadFile } from '../api'
 import FormModal from '../components/FormModal'
 import RowActions from '../components/RowActions'
+import type { Settings } from '../data/settings'
 import { formatDate } from '../dates'
 
 type DocumentStatus = 'received' | 'waiting' | 'missing' | 'expiring'
@@ -17,6 +20,8 @@ type ClientDocument = {
   expires_on: string | null
   client_id: number
   client: string
+  file_name: string | null
+  file_size: number | null
 }
 
 type ClientOption = { id: number; name: string }
@@ -31,6 +36,86 @@ const statusLabels: Record<DocumentStatus, string> = {
 const statusTabs: (DocumentStatus | 'all')[] = ['all', 'received', 'waiting', 'missing', 'expiring']
 
 const categories = ['Contract', 'Form', 'License', 'Insurance', 'Tax', 'Report', 'ID', 'Other']
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+type FileCellProps = {
+  document: ClientDocument
+  uploadsOn: boolean
+  onChanged: () => Promise<void>
+}
+
+// the file of one document: upload, download, replace or remove it
+function FileCell({ document, uploadsOn, onChanged }: FileCellProps) {
+  const picker = useRef<HTMLInputElement>(null)
+  const [isBusy, setIsBusy] = useState(false)
+
+  async function run(action: () => Promise<void>) {
+    setIsBusy(true)
+    try {
+      await action()
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Something went wrong. Try again.')
+    }
+    setIsBusy(false)
+  }
+
+  function handlePick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = '' // so the same file can be picked again
+    if (file) run(async () => {
+      await uploadFile(document.id, file)
+      await onChanged()
+    })
+  }
+
+  async function download() {
+    const { url } = await getData<{ url: string }>(`/api/documents/${document.id}/file`)
+    window.location.assign(url) // downloads, so the page stays open
+  }
+
+  async function handleRemove() {
+    if (!window.confirm(`Remove the file ${document.file_name}? The document stays in the list.`)) return
+    await run(async () => {
+      await sendData('DELETE', `/api/documents/${document.id}/file`)
+      await onChanged()
+    })
+  }
+
+  if (isBusy) return <span className="document-category">Working...</span>
+  if (!uploadsOn && !document.file_name) return <>—</>
+
+  return (
+    <div className="file-cell">
+      {document.file_name && (
+        <button className="link-button" onClick={() => run(download)} title="Download">
+          {document.file_name}
+        </button>
+      )}
+      <div className="file-actions">
+        {document.file_size !== null && <span>{formatSize(document.file_size)}</span>}
+        {uploadsOn && (
+          <button
+            className="text-button"
+            onClick={() => picker.current?.click()}
+            aria-label={`${document.file_name ? 'Replace' : 'Upload'} file for ${document.name}`}
+          >
+            {document.file_name ? 'Replace' : 'Upload file'}
+          </button>
+        )}
+        {document.file_name && (
+          <button className="text-button" onClick={handleRemove} aria-label={`Remove file from ${document.name}`}>
+            Remove
+          </button>
+        )}
+      </div>
+      <input ref={picker} type="file" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" onChange={handlePick} hidden />
+    </div>
+  )
+}
 
 type DocumentModalProps = {
   document: ClientDocument | null // null = adding a new document
@@ -124,14 +209,15 @@ function DocumentModal({ document, onClose, onSaved }: DocumentModalProps) {
   )
 }
 
-function Documents() {
+function Documents({ settings }: { settings: Settings }) {
+  const [params] = useSearchParams()
   const [documents, setDocuments] = useState<ClientDocument[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingDocument, setEditingDocument] = useState<ClientDocument | null>(null) // null = adding
   const [statusFilter, setStatusFilter] = useState<DocumentStatus | 'all'>('all')
-  const [searchText, setSearchText] = useState('')
+  const [searchText, setSearchText] = useState(params.get('q') ?? '') // filled in when coming from the search page
 
   useEffect(() => {
     getData<ClientDocument[]>('/api/documents')
@@ -175,6 +261,7 @@ function Documents() {
       <div className="page-header">
         <p className="page-description">
           Paperwork for every client, and what's still missing.
+          {!settings.uploads_on && ' File uploads aren\'t set up yet.'}
         </p>
 
         <button onClick={() => openModal(null)}>+ Add Document</button>
@@ -226,6 +313,7 @@ function Documents() {
                 <thead>
                   <tr>
                     <th>Document</th>
+                    <th>File</th>
                     <th>Status</th>
                     <th>Requested / received</th>
                     <th>Expires</th>
@@ -239,6 +327,10 @@ function Documents() {
                       <td>
                         <div className="document-name">{doc.name}</div>
                         <div className="document-category">{doc.category}</div>
+                      </td>
+
+                      <td>
+                        <FileCell document={doc} uploadsOn={settings.uploads_on} onChanged={reload} />
                       </td>
 
                       <td>
