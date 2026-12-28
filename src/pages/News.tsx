@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { getData, sendData } from '../api'
+import { useEffect, useRef, useState } from 'react'
+import { apiFetch, errorMessage, getData, sendData } from '../api'
 import AddToClientModal from '../components/AddToClientModal'
 import { noFilters, savedFilters, saveFilters, sourceGroups, topicLabels } from '../data/news'
 import type { Article, Filters, NewsData, NewsTopic, Source } from '../data/news'
@@ -34,6 +34,7 @@ const allTopics = Object.keys(topicLabels) as NewsTopic[]
 const MAX_CLIENTS = 4 // names shown per article, the rest are counted
 const PAGE_SIZE = 25
 const LONG_SUMMARY = 320
+const CHECK_EVERY = 60 * 1000 // the server decides which sources are really asked
 
 function daysAgo(days: number): string {
   const day = new Date()
@@ -118,30 +119,57 @@ function News() {
   const [shown, setShown] = useState(PAGE_SIZE)
   const [clientArticle, setClientArticle] = useState<Article | null>(null) // the one in the popup
 
+  const newestId = useRef(0)
+  const isBusy = useRef(false) // one check at a time
+
   function show(data: NewsData) {
-    setArticles(data.articles)
+    // articles already on the page keep their marks, in case one is still being saved
+    setArticles((rows) => {
+      const old = new Map(rows.map((row) => [row.id, row]))
+      return data.articles.map((row) => {
+        const { is_read, is_saved, is_hidden } = old.get(row.id) ?? row
+        return { ...row, is_read, is_saved, is_hidden }
+      })
+    })
     setSources(data.sources)
     setIsLoaded(true)
     setError(null)
+
+    const newCount = data.articles.filter((row) => row.id > newestId.current).length
+    if (newestId.current > 0 && newCount > 0) setNotice(t('New articles: {count}', { count: newCount }))
+    newestId.current = Math.max(newestId.current, ...data.articles.map((row) => row.id))
   }
 
-  // the server only asks the sources again when the last check is old enough
-  async function check(now: boolean) {
-    setIsChecking(true)
+  async function check(how: 'button' | 'opened' | 'timer') {
+    if (isBusy.current) return
+    isBusy.current = true
+    if (how !== 'timer') setIsChecking(true)
     try {
-      await sendData('POST', `/api/news/refresh${now ? '?now=true' : ''}`)
-      show(await getData<NewsData>('/api/news'))
+      const response = await apiFetch(`/api/news/refresh${how === 'button' ? '?now=true' : ''}`, { method: 'POST' })
+      if (!response.ok) throw new Error(await errorMessage(response, 'Could not load'))
+      const { checked, newest_id }: { checked: number; newest_id: number } = await response.json()
+      if (checked > 0 || newest_id > newestId.current) show(await getData<NewsData>('/api/news'))
     } catch (err) {
-      setError((err as Error).message)
+      if (how !== 'timer') setError((err as Error).message) // the timer just tries again
     } finally {
-      setIsChecking(false)
+      isBusy.current = false
+      if (how !== 'timer') setIsChecking(false)
     }
   }
 
   useEffect(() => {
     // show what's already saved first, then look for more
-    getData<NewsData>('/api/news').then(show).catch(() => {}).then(() => check(false))
+    getData<NewsData>('/api/news').then(show).catch(() => {}).then(() => check('opened'))
     getData<Client[]>('/api/clients').then(setClients).catch(() => {}) // the news works without them
+
+    // keep looking while the page is open and visible, and right away when coming back to it
+    const checkIfVisible = () => { if (!document.hidden) check('timer') }
+    const timer = setInterval(checkIfVisible, CHECK_EVERY)
+    document.addEventListener('visibilitychange', checkIfVisible)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', checkIfVisible)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -238,7 +266,7 @@ function News() {
 
         <div className="news-check">
           {checkedAt && <span>{t('Last checked {time}', { time: checkedAt })}</span>}
-          <button className="secondary-button" onClick={() => check(true)} disabled={isChecking}>
+          <button className="secondary-button" onClick={() => check('button')} disabled={isChecking}>
             {isChecking ? t('Checking...') : t('Check now')}
           </button>
         </div>

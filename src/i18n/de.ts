@@ -347,6 +347,7 @@ const de: Translation = {
   'Case status and processing times': 'Fallstatus und Bearbeitungszeiten',
   'Inspections and record keeping': 'Kontrollen und Aufzeichnungen',
   'More places to read': 'Weitere Lesetipps',
+  'New articles: {count}': 'Neue Artikel: {count}',
   'Show more': 'Mehr anzeigen',
   'Show less': 'Weniger anzeigen',
   '☆ Save': '☆ Speichern',

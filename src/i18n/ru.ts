@@ -367,6 +367,7 @@ const ru = {
   'Case status and processing times': 'Статус дел и сроки рассмотрения',
   'Inspections and record keeping': 'Проверки и ведение документов',
   'More places to read': 'Что ещё почитать',
+  'New articles: {count}': 'Новых статей: {count}',
   'Show more': 'Показать ещё',
   'Show less': 'Свернуть',
   '☆ Save': '☆ Сохранить',

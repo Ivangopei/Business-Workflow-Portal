@@ -14,9 +14,8 @@ from app.security import current_user
 router = APIRouter(prefix="/api/news", tags=["news"])
 logger = logging.getLogger("atlas")
 
-# how old a source's last check has to be before it's asked again
-WAIT_MINUTES = 60
-WAIT_MINUTES_BUTTON = 5  # for the "Check now" button
+BUTTON_MINUTES = 2  # "Check now" asks every source that wasn't asked in the last 2 minutes
+FAILED_MINUTES = 15  # a site that didn't answer gets a longer break
 
 
 @router.get("")
@@ -47,25 +46,26 @@ def try_source(key: str) -> list[dict] | None:
 
 @router.post("/refresh")
 def refresh_news(now: bool = False):
-    """Looks for new articles. The page calls this when it opens."""
+    """Asks the sources whose turn it is. The page calls this every minute while it's open."""
+    keys = list(SOURCES)
+    minutes = [BUTTON_MINUTES if now else SOURCES[key]["minutes"] for key in keys]
     with get_connection() as conn:
-        # marks them as checked right away, so two people don't both ask
+        # marks them as checked right away, so two open pages don't both ask
         due = [row["source"] for row in conn.execute(
-            "SELECT * FROM news_start_check(%s, %s)", (list(SOURCES), WAIT_MINUTES_BUTTON if now else WAIT_MINUTES)
+            "SELECT * FROM news_start_check(%s, %s, %s)", (keys, minutes, BUTTON_MINUTES if now else FAILED_MINUTES)
         )]
-    if not due:
-        return {"added": 0}
 
-    with ThreadPoolExecutor(max_workers=len(due)) as pool:
-        results = list(pool.map(try_source, due))
+    if due:
+        with ThreadPoolExecutor(max_workers=len(due)) as pool:
+            results = list(pool.map(try_source, due))
+        with get_connection() as conn:
+            for key, articles in zip(due, results):
+                conn.execute("SELECT news_save(%s, %s)", (key, None if articles is None else Jsonb(articles)))
 
-    added = 0
+    # someone else's page may have found the new articles, so the page compares this with its own
     with get_connection() as conn:
-        for key, articles in zip(due, results):
-            added += conn.execute(
-                "SELECT news_save(%s, %s) AS added", (key, None if articles is None else Jsonb(articles))
-            ).fetchone()["added"]
-    return {"added": added}
+        newest = conn.execute("SELECT news_newest_id() AS id").fetchone()["id"]
+    return {"checked": len(due), "newest_id": newest}
 
 
 class MarksInput(BaseModel):

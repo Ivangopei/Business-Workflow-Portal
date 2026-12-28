@@ -366,6 +366,7 @@ const uk: Translation = {
   'Case status and processing times': 'Статус справ і строки розгляду',
   'Inspections and record keeping': 'Перевірки та ведення документів',
   'More places to read': 'Що ще почитати',
+  'New articles: {count}': 'Нових статей: {count}',
   'Show more': 'Показати більше',
   'Show less': 'Згорнути',
   '☆ Save': '☆ Зберегти',
