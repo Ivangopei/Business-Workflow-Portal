@@ -32,7 +32,7 @@ PASSWORD_HASH = hash_password(PASSWORD)
 @pytest.fixture(autouse=True)
 def fresh_database():
     with psycopg.connect(url) as conn:
-        conn.execute("DROP TABLE IF EXISTS sessions, users, settings")
+        conn.execute("DROP TABLE IF EXISTS sessions, users, settings, news_articles, news_marks, news_checks")
     for name in ("server/db/schema.sql", "server/db/auth.sql", "server/db/extras.sql",
                  "functions/run_all.sql", "server/db/seed.sql"):
         subprocess.run(["psql", url, "-q", "-v", "ON_ERROR_STOP=1", "-f", ROOT / name],
