@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiFetch } from '../api'
+import { formatDate } from '../dates'
 import type { Task, NewTask, TaskStatus, TaskPriority } from '../data/tasks'
 
 const statusLabels: Record<TaskStatus, string> = {
@@ -16,13 +17,6 @@ const priorityLabels: Record<TaskPriority, string> = {
   low: 'Low',
 }
 
-// "2026-10-25" (from a date input or the API) -> a Date at local midnight.
-// new Date("2026-10-25") would be read as UTC and can land on the previous day.
-function parseDateInput(value: string): Date {
-  const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, month - 1, day)
-}
-
 async function fetchTasks(): Promise<Task[]> {
   const response = await apiFetch('/api/tasks')
   if (!response.ok) throw new Error(`Server error (${response.status})`)
@@ -31,7 +25,7 @@ async function fetchTasks(): Promise<Task[]> {
 
 function formatDue(dueDate: string | null): string {
   if (!dueDate) return 'No due date'
-  return parseDateInput(dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return formatDate(dueDate)
 }
 
 type ClientOption = { id: number; name: string }

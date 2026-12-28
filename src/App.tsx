@@ -4,15 +4,10 @@ import Dashboard from './pages/Dashboard'
 import Clients from './pages/Clients'
 import Tasks from './pages/Tasks'
 import FollowUps from './pages/FollowUps'
-import News from './pages/News'
 import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
-import { initialProjects } from './data/projects'
-import type { Project } from './data/projects'
 import Contacts from './pages/Contacts'
 import Documents from './pages/Documents'
-import Activity from './pages/Activity'
-import Settings from './pages/Settings'
 import Login from './pages/Login'
 import { apiFetch, SIGNED_OUT } from './api'
 import type { User } from './api'
@@ -27,11 +22,9 @@ function TopBar() {
     '/clients': 'Clients',
     '/tasks': 'Tasks',
     '/follow-ups': 'Follow-ups',
-    '/news': 'News',
     '/projects': 'Projects',
     '/contacts': 'Contacts',
-    '/activity': 'Activity',
-    '/settings': 'Settings',
+    '/documents': 'Documents',
   }
 
   let pageName = pageNames[location.pathname] || 'Atlas'
@@ -44,17 +37,6 @@ function TopBar() {
   return (
     <div className="top-bar">
       <h2>{pageName}</h2>
-
-      <div className="search-bar">
-        <span>🔍</span>
-
-        <input
-          type="text"
-          placeholder="Search clients, contacts, tasks..."
-        />
-
-        <button>Search</button>
-      </div>
     </div>
   )
 }
@@ -67,14 +49,6 @@ type WorkspaceProps = {
 
 // everything you see after signing in
 function Workspace({ user, onSignOut }: WorkspaceProps) {
-  // Projects live here, above the routes, so the Projects page and the
-  // project detail page share the same list (and new projects survive navigating).
-  const [projects, setProjects] = useState<Project[]>(initialProjects)
-
-  function handleAddProject(newProject: Project) {
-    setProjects([...projects, newProject])
-  }
-
   return (
     <BrowserRouter>
       <div className="app">
@@ -89,17 +63,11 @@ function Workspace({ user, onSignOut }: WorkspaceProps) {
             <Link to="/clients">Clients</Link>
             <Link to="/tasks">Tasks</Link>
             <Link to="/follow-ups">Follow-ups</Link>
-            <Link to="/news">News</Link>
             <h4>Work</h4>
 
             <Link to="/projects">Projects</Link>
             <Link to="/contacts">Contacts</Link>
             <Link to="/documents">Documents</Link>
-
-            <h4>Other</h4>
-
-            <Link to="/activity">Activity</Link>
-            <Link to="/settings">Settings</Link>
           </nav>
 
           <div className="sidebar-user">
@@ -114,17 +82,14 @@ function Workspace({ user, onSignOut }: WorkspaceProps) {
           <TopBar />
 
           <Routes>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<Dashboard user={user} />} />
             <Route path="/clients" element={<Clients />} />
             <Route path="/tasks" element={<Tasks />} />
             <Route path="/follow-ups" element={<FollowUps />} />
-            <Route path="/news" element={<News />} />
-            <Route path="/projects" element={<Projects projects={projects} onAddProject={handleAddProject} />} />
-            <Route path="/projects/:projectId" element={<ProjectDetail projects={projects} />} />
+            <Route path="/projects" element={<Projects />} />
+            <Route path="/projects/:projectId" element={<ProjectDetail />} />
             <Route path="/contacts" element={<Contacts />} />
             <Route path="/documents" element={<Documents />} />
-            <Route path="/activity" element={<Activity />} />
-            <Route path="/settings" element={<Settings />} />
           </Routes>
 
         </main>

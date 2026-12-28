@@ -1,22 +1,34 @@
-import { initialTasks } from './tasks'
+import type { TaskPriority, TaskStatus } from './tasks'
 
 export type ProjectStatus = 'active' | 'on-hold' | 'completed'
 export type Program = 'h2a' | 'h2b' | 'eb3'
 
+// one row from GET /api/projects
 export type Project = {
   id: number
   name: string
+  client_id: number
   client: string
   program: Program
   status: ProjectStatus
+  total_tasks: number
+  completed: number
+  waiting: number
+  progress: number
 }
 
-export const initialProjects: Project[] = [
-  { id: 1, name: 'ABC Manufacturing Hiring', client: 'ABC Manufacturing', program: 'h2b', status: 'active' },
-  { id: 2, name: 'XYZ Logistics Recruitment', client: 'XYZ Logistics', program: 'h2b', status: 'active' },
-  { id: 3, name: 'Global Foods Expansion', client: 'Global Foods', program: 'h2a', status: 'active' },
-  { id: 4, name: 'Midwest Industries Staffing', client: 'Midwest Industries', program: 'eb3', status: 'active' },
-]
+export type ProjectTask = {
+  id: number
+  title: string
+  status: TaskStatus
+  priority: TaskPriority
+  due_date: string | null
+  waiting_on: string | null
+  overdue: boolean
+}
+
+// GET /api/projects/3
+export type ProjectWithTasks = Project & { tasks: ProjectTask[] }
 
 // Shared by the Projects page and the project detail page.
 export const programLabels: Record<Program, string> = {
@@ -29,14 +41,4 @@ export const projectStatusLabels: Record<ProjectStatus, string> = {
   active: 'Active',
   'on-hold': 'On hold',
   completed: 'Completed',
-}
-
-// Counts for one project, calculated from its tasks instead of typed in by hand.
-export function getProjectStats(project: Project) {
-  const projectTasks = initialTasks.filter((task) => task.project === project.name)
-  const completed = projectTasks.filter((task) => task.status === 'done').length
-  const waiting = projectTasks.filter((task) => task.status === 'waiting').length
-  const progress = projectTasks.length === 0 ? 0 : Math.round((completed / projectTasks.length) * 100)
-
-  return { projectTasks, total: projectTasks.length, completed, waiting, progress }
 }

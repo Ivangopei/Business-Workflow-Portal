@@ -1,6 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import type { Project } from '../data/projects'
-import { getProjectStats, programLabels, projectStatusLabels } from '../data/projects'
+import { apiFetch } from '../api'
+import { formatDate } from '../dates'
+import type { ProjectWithTasks } from '../data/projects'
+import { programLabels, projectStatusLabels } from '../data/projects'
 
 const taskStatusLabels = {
   todo: 'To do',
@@ -15,26 +18,30 @@ const priorityLabels = {
   low: 'Low',
 }
 
-type ProjectDetailProps = {
-  projects: Project[]
-}
-
-function ProjectDetail({ projects }: ProjectDetailProps) {
+function ProjectDetail() {
   // For the URL /projects/3, projectId is the string "3"
   const { projectId } = useParams()
+  const [project, setProject] = useState<ProjectWithTasks | null>(null)
+  const [message, setMessage] = useState('Loading project...')
 
-  const project = projects.find((p) => p.id === Number(projectId))
+  useEffect(() => {
+    apiFetch(`/api/projects/${projectId}`)
+      .then(async (response) => {
+        if (response.ok) setProject(await response.json())
+        else if (response.status === 404 || response.status === 422) setMessage("This project doesn't exist.")
+        else setMessage('Could not load this project.')
+      })
+      .catch(() => setMessage('Could not load this project.'))
+  }, [projectId])
 
   if (!project) {
     return (
       <div className="project-detail-page">
         <Link className="back-link" to="/projects">← All projects</Link>
-        <p className="page-description">This project doesn't exist.</p>
+        <p className="page-description">{message}</p>
       </div>
     )
   }
-
-  const stats = getProjectStats(project)
 
   return (
     <div className="project-detail-page">
@@ -59,26 +66,26 @@ function ProjectDetail({ projects }: ProjectDetailProps) {
 
       <div className="project-stats project-detail-stats">
         <div>
-          <span className="project-stat-number">{stats.total}</span>
+          <span className="project-stat-number">{project.total_tasks}</span>
           <span className="project-stat-label">Tasks</span>
         </div>
         <div>
-          <span className="project-stat-number">{stats.completed}</span>
+          <span className="project-stat-number">{project.completed}</span>
           <span className="project-stat-label">Completed</span>
         </div>
         <div>
-          <span className="project-stat-number">{stats.waiting}</span>
+          <span className="project-stat-number">{project.waiting}</span>
           <span className="project-stat-label">Waiting</span>
         </div>
         <div>
-          <span className="project-stat-number">{stats.progress}%</span>
+          <span className="project-stat-number">{project.progress}%</span>
           <span className="project-stat-label">Progress</span>
         </div>
       </div>
 
       <h3 className="project-section-title">Tasks</h3>
 
-      {stats.projectTasks.length === 0 ? (
+      {project.tasks.length === 0 ? (
         <p className="empty-state">No tasks in this project yet.</p>
       ) : (
         <div className="table-card">
@@ -93,7 +100,7 @@ function ProjectDetail({ projects }: ProjectDetailProps) {
             </thead>
 
             <tbody>
-              {stats.projectTasks.map((task) => (
+              {project.tasks.map((task) => (
                 <tr key={task.id} className={task.status === 'done' ? 'task-done' : ''}>
                   <td>
                     <div className="task-title">{task.title}</div>
@@ -103,8 +110,8 @@ function ProjectDetail({ projects }: ProjectDetailProps) {
                     <span className={`status-badge status-${task.status}`}>
                       {taskStatusLabels[task.status]}
                     </span>
-                    {task.waitingOn && (
-                      <div className="waiting-on">{task.waitingOn}</div>
+                    {task.waiting_on && (
+                      <div className="waiting-on">{task.waiting_on}</div>
                     )}
                   </td>
 
@@ -115,7 +122,8 @@ function ProjectDetail({ projects }: ProjectDetailProps) {
                   </td>
 
                   <td className={task.overdue ? 'due-overdue' : ''}>
-                    {task.overdue ? `Overdue, ${task.due}` : task.due}
+                    {task.overdue && 'Overdue, '}
+                    {task.due_date ? formatDate(task.due_date) : 'No due date'}
                   </td>
                 </tr>
               ))}

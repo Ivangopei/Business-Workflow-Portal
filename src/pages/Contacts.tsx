@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { apiFetch } from '../api'
+import { apiFetch, errorMessage } from '../api'
 
 // One row from GET /api/contacts
 type Contact = {
@@ -31,17 +31,6 @@ async function fetchContacts(): Promise<Contact[]> {
   const response = await apiFetch('/api/contacts')
   if (!response.ok) throw new Error(`Server error (${response.status})`)
   return response.json()
-}
-
-// FastAPI sends errors as { "detail": "..." }. Use that message when there is one.
-async function errorMessage(response: Response, fallback: string): Promise<string> {
-  try {
-    const body = await response.json()
-    if (typeof body.detail === 'string') return body.detail
-  } catch {
-    // the response had no JSON body
-  }
-  return `${fallback} (${response.status})`
 }
 
 type ContactModalProps = {

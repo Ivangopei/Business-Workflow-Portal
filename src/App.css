@@ -538,6 +538,7 @@ button:hover {
 }
 
 .section-link {
+  text-decoration: none;
   padding: 0;
   background: transparent;
   color: #2563eb;
@@ -2000,4 +2001,17 @@ a.view-project-button {
   padding: 7px 10px;
   background-color: #1e3a8a;
   font-size: 13px;
+}
+
+.dashboard-empty {
+  margin: 0;
+  padding: 17px 18px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.followup-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
