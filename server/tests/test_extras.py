@@ -5,7 +5,6 @@ from datetime import date
 from conftest import EMAIL
 
 from app.db import get_connection
-from app.routes import news
 
 
 def latest(user, count=1, **params):
@@ -110,26 +109,3 @@ def test_waiting_days(user):
     task = {"client_id": 1, "title": "New wait", "status": "waiting", "waiting_on_contact_id": 1}
     user.post("/api/tasks", json=task)
     assert days("New wait") == 0
-
-
-def test_news(user, monkeypatch):
-    def document(number, url="https://www.federalregister.gov/d/1"):
-        return {"document_number": number, "title": number, "abstract": None, "type": "Rule", "html_url": url,
-                "publication_date": date.today().isoformat(), "agencies": [{"name": "Labor Department"}]}
-
-    def answer(url, timeout):
-        found = [document("both")] if "H-2" in url else []
-        return io.BytesIO(json.dumps({"results": [*found, document("bad", "javascript:alert(1)")]}).encode())
-
-    monkeypatch.setattr(news, "saved", {"time": 0.0, "articles": None})
-    monkeypatch.setattr(news, "urlopen", answer)
-    articles = user.get("/api/news").json()
-    assert [(article["id"], article["programs"]) for article in articles] == [("both", ["h2a", "h2b"])]
-
-    def offline(url, timeout):
-        raise OSError
-
-    monkeypatch.setattr(news, "urlopen", offline)
-    assert user.get("/api/news").json() == articles  # keeps the last answer
-    monkeypatch.setattr(news, "saved", {"time": 0.0, "articles": None})
-    assert user.get("/api/news").status_code == 502

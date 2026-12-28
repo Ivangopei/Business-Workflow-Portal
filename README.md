@@ -1,7 +1,6 @@
 # Atlas
 
 A private workspace for handling employment visa work (H-2A, H-2B, EB-3): clients, contacts, projects, tasks, follow-ups and documents.
-The News page reads official rules and notices from the [Federal Register](https://www.federalregister.gov).
 
 React + TypeScript + Vite, FastAPI, PostgreSQL with stored functions.
 
@@ -42,6 +41,14 @@ To reset a password, run `python -m app.create_user` again with the same email.
 Atlas can be shown in English, Russian, Ukrainian and German. Pick one in the sidebar or on the sign-in page; each browser remembers its own choice. News articles and what people type in stay as they were written.
 
 The texts are in `src/i18n`, with the English text as the key. To add one, use `t('New text')` in a page and add it to `ru.ts`, `uk.ts` and `de.ts`. The build stops if one is missing.
+
+## News
+
+The News page collects articles about H-2A, H-2B and EB-3 from government sites, immigration lawyers and farm organizations. The sources are in `server/app/news_sources.py`, and the links under "Guides and tools" are in `src/data/newsGuides.ts`.
+
+Opening the page checks each source at most once an hour. Articles are kept for a year, and saved ones for as long as they're saved. If a site can't be reached, its older articles stay and the page says so. For articles from other sites, only the title, a short excerpt and the link are kept.
+
+To add a source with an RSS feed, add it to `SOURCES`.
 
 ## File uploads
 

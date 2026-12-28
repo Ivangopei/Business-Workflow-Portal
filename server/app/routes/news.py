@@ -1,71 +1,96 @@
-import json
 import logging
-import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
-from urllib.parse import urlencode
-from urllib.request import urlopen
+from http.client import HTTPException as BadAnswer
+from xml.etree.ElementTree import ParseError
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel
+
+from app.db import get_connection
+from app.news_sources import SOURCES, fetch_source
+from app.security import current_user
 
 router = APIRouter(prefix="/api/news", tags=["news"])
 logger = logging.getLogger("atlas")
 
-# the federal register publishes every official us rule and notice. it's free and needs no key.
-# only these fixed words are ever sent to it, never anything about a client.
-SITE = "https://www.federalregister.gov/"
-PROGRAMS = {"h2a": '"H-2A"', "h2b": '"H-2B"', "eb3": '"EB-3"'}
-AGENCIES = ["labor-department", "homeland-security-department"]
-KEEP_SECONDS = 60 * 60
-
-saved = {"time": 0.0, "articles": None}  # the last answer, so the site isn't asked on every visit
-
-
-def fetch_program(words: str) -> list[dict]:
-    query = urlencode({
-        "per_page": 15,
-        "order": "newest",
-        "conditions[term]": words,
-        "conditions[agencies][]": AGENCIES,
-        "conditions[publication_date][gte]": (date.today() - timedelta(days=365)).isoformat(),
-    }, doseq=True)
-    with urlopen(f"{SITE}api/v1/documents.json?{query}", timeout=8) as response:
-        return json.load(response).get("results", [])
-
-
-def fetch_news() -> list[dict]:
-    with ThreadPoolExecutor() as pool:
-        results = list(pool.map(fetch_program, PROGRAMS.values()))
-
-    # one document can mention several programs, so show it once with all of them
-    articles: dict[str, dict] = {}
-    for program, documents in zip(PROGRAMS, results):
-        for document in documents:
-            if not document["html_url"].startswith(SITE):
-                continue
-            article = articles.setdefault(document["document_number"], {
-                "id": document["document_number"],
-                "title": document["title"],
-                "summary": document.get("abstract"),
-                "type": document["type"],
-                "source": document["agencies"][-1].get("name") or "Federal Register",
-                "published_on": document["publication_date"],
-                "url": document["html_url"],
-                "programs": [],
-            })
-            article["programs"].append(program)
-
-    return sorted(articles.values(), key=lambda article: article["published_on"], reverse=True)
+# how old a source's last check has to be before it's asked again
+WAIT_MINUTES = 60
+WAIT_MINUTES_BUTTON = 5  # for the "Check now" button
 
 
 @router.get("")
-def list_news():
-    if saved["articles"] is None or time.monotonic() - saved["time"] > KEEP_SECONDS:
-        try:
-            saved["articles"] = fetch_news()
-            saved["time"] = time.monotonic()
-        except (OSError, ValueError, KeyError, IndexError) as error:
-            logger.error("could not load the news: %s", error)
-            if saved["articles"] is None:
-                raise HTTPException(status_code=502, detail="The Federal Register can't be reached right now.")
-    return saved["articles"]
+def list_news(user: dict = Depends(current_user)):
+    with get_connection() as conn:
+        articles = conn.execute("SELECT * FROM news_list(%s)", (user["id"],)).fetchall()
+        checks = {row["source"]: row for row in conn.execute("SELECT * FROM news_checks_list()")}
+
+    sources = [
+        {
+            "key": key, "name": source["name"], "group": source["group"], "url": source["home"],
+            "checked_at": checks[key]["checked_at"] if key in checks else None,
+            "worked": checks[key]["worked"] if key in checks else True,
+        }
+        for key, source in SOURCES.items()
+    ]
+    return {"articles": articles, "sources": sources}
+
+
+def try_source(key: str) -> list[dict] | None:
+    try:
+        return fetch_source(key)
+    except (OSError, ValueError, KeyError, ParseError, BadAnswer) as error:
+        # one site being down shouldn't stop the others. its older articles stay.
+        logger.warning("could not load news from %s: %s", key, error)
+        return None
+
+
+@router.post("/refresh")
+def refresh_news(now: bool = False):
+    """Looks for new articles. The page calls this when it opens."""
+    with get_connection() as conn:
+        # marks them as checked right away, so two people don't both ask
+        due = [row["source"] for row in conn.execute(
+            "SELECT * FROM news_start_check(%s, %s)", (list(SOURCES), WAIT_MINUTES_BUTTON if now else WAIT_MINUTES)
+        )]
+    if not due:
+        return {"added": 0}
+
+    with ThreadPoolExecutor(max_workers=len(due)) as pool:
+        results = list(pool.map(try_source, due))
+
+    added = 0
+    with get_connection() as conn:
+        for key, articles in zip(due, results):
+            added += conn.execute(
+                "SELECT news_save(%s, %s) AS added", (key, None if articles is None else Jsonb(articles))
+            ).fetchone()["added"]
+    return {"added": added}
+
+
+class MarksInput(BaseModel):
+    is_read: bool
+    is_saved: bool
+    is_hidden: bool
+
+
+@router.put("/{article_id}/marks", status_code=204)
+def mark_article(article_id: int, marks: MarksInput, user: dict = Depends(current_user)):
+    with get_connection() as conn:
+        found = conn.execute(
+            "SELECT news_mark(%s, %s, %s, %s, %s) AS found",
+            (user["id"], article_id, marks.is_read, marks.is_saved, marks.is_hidden),
+        ).fetchone()["found"]
+
+    if not found:
+        raise HTTPException(status_code=404, detail="Article not found")
+
+
+class ReadInput(BaseModel):
+    article_ids: list[int]
+
+
+@router.post("/read", status_code=204)
+def mark_read(form: ReadInput, user: dict = Depends(current_user)):
+    with get_connection() as conn:
+        conn.execute("SELECT news_mark_read(%s, %s)", (user["id"], form.article_ids))

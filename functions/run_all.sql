@@ -11,3 +11,4 @@
 \ir activity.sql
 \ir settings.sql
 \ir search.sql
+\ir news.sql

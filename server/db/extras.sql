@@ -1,4 +1,4 @@
--- activity history, settings and file cleanup. safe to run again on a database with real data.
+-- activity history, settings, file cleanup and news. safe to run again on a database with real data.
 
 -- one row per change, or per note someone wrote
 CREATE TABLE IF NOT EXISTS activity (
@@ -38,3 +38,35 @@ CREATE TABLE IF NOT EXISTS files_to_delete (
 -- the day a task started waiting on someone
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS waiting_since DATE;
 UPDATE tasks SET waiting_since = CURRENT_DATE WHERE status = 'waiting' AND waiting_since IS NULL;
+
+-- news articles from every source, kept for a year
+CREATE TABLE IF NOT EXISTS news_articles (
+  id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  source        TEXT NOT NULL,                -- a key from server/app/news_sources.py
+  url           TEXT NOT NULL UNIQUE CHECK (url LIKE 'https://%'),
+  title         TEXT NOT NULL,
+  summary       TEXT,
+  type          TEXT,                         -- e.g. "Proposed Rule"
+  publisher     TEXT,                         -- e.g. the agency behind a rule
+  published_on  DATE NOT NULL,
+  programs      TEXT[] NOT NULL DEFAULT '{}',
+  topics        TEXT[] NOT NULL DEFAULT '{}',
+  added_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- what each person did with an article
+CREATE TABLE IF NOT EXISTS news_marks (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  article_id  INTEGER NOT NULL REFERENCES news_articles(id) ON DELETE CASCADE,
+  is_read     BOOLEAN NOT NULL DEFAULT false,
+  is_saved    BOOLEAN NOT NULL DEFAULT false,
+  is_hidden   BOOLEAN NOT NULL DEFAULT false,
+  PRIMARY KEY (user_id, article_id)
+);
+
+-- when each source was last checked, and if that worked
+CREATE TABLE IF NOT EXISTS news_checks (
+  source      TEXT PRIMARY KEY,
+  checked_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  worked      BOOLEAN NOT NULL DEFAULT true
+);
