@@ -1593,6 +1593,45 @@ a.secondary-button {
   color: #1d4ed8;
 }
 
+.news-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.news-pages select {
+  height: 34px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  color: #172033;
+  font: inherit;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager .active {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.pager button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .guide-group h3 {
   margin: 0 0 10px;
   font-size: 15px;
