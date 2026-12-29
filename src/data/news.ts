@@ -54,15 +54,19 @@ export type Filters = {
   days: number // 0 = any time
   oldestFirst: boolean
   skippedSources: string[] // the unticked ones, so a new source starts ticked
+  perPage: number
 }
 
-export const noFilters: Filters = { program: 'all', topic: '', days: 0, oldestFirst: false, skippedSources: [] }
+export const noFilters: Filters = { program: 'all', topic: '', days: 0, oldestFirst: false, skippedSources: [], perPage: 25 }
+
+export const pageSizes = [10, 25, 50, 100]
 
 const STORAGE_KEY = 'atlas-news-filters'
 
 export function savedFilters(): Filters {
   try {
-    return { ...noFilters, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') }
+    const filters: Filters = { ...noFilters, ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') }
+    return pageSizes.includes(filters.perPage) ? filters : { ...filters, perPage: noFilters.perPage }
   } catch {
     return noFilters // some browsers block storage
   }

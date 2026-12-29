@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch, errorMessage, getData, sendData } from '../api'
 import AddToClientModal from '../components/AddToClientModal'
-import { noFilters, savedFilters, saveFilters, sourceGroups, topicLabels } from '../data/news'
+import Pager from '../components/Pager'
+import { noFilters, pageSizes, savedFilters, saveFilters, sourceGroups, topicLabels } from '../data/news'
 import type { Article, Filters, NewsData, NewsTopic, Source } from '../data/news'
 import { guides, guideTopics } from '../data/newsGuides'
 import { programLabels } from '../data/projects'
@@ -32,7 +33,6 @@ const periods: { days: number; label: Text }[] = [
 const allPrograms: Program[] = ['h2a', 'h2b', 'eb3']
 const allTopics = Object.keys(topicLabels) as NewsTopic[]
 const MAX_CLIENTS = 4 // names shown per article, the rest are counted
-const PAGE_SIZE = 25
 const LONG_SUMMARY = 320
 const CHECK_EVERY = 60 * 1000 // the server decides which sources are really asked
 
@@ -116,7 +116,8 @@ function News() {
   const [view, setView] = useState<View>('all')
   const [filters, setFilters] = useState<Filters>(savedFilters)
   const [searchText, setSearchText] = useState('')
-  const [shown, setShown] = useState(PAGE_SIZE)
+  const [pickedPage, setPickedPage] = useState(1)
+  const toolbar = useRef<HTMLDivElement>(null)
   const [clientArticle, setClientArticle] = useState<Article | null>(null) // the one in the popup
 
   const newestId = useRef(0)
@@ -177,11 +178,11 @@ function News() {
     const next = { ...filters, ...change }
     setFilters(next)
     saveFilters(next)
-    setShown(PAGE_SIZE)
+    setPickedPage(1)
   }
 
   function clearFilters() {
-    changeFilters(noFilters)
+    changeFilters({ ...noFilters, perPage: filters.perPage })
     setSearchText('')
   }
 
@@ -236,6 +237,17 @@ function News() {
   const visible = matching.filter((article) => !filters.skippedSources.includes(article.source))
   if (filters.oldestFirst) visible.reverse()
 
+  // the list can get shorter while someone is on the last page, e.g. after hiding an article
+  const pageCount = Math.max(1, Math.ceil(visible.length / filters.perPage))
+  const page = Math.min(pickedPage, pageCount)
+  const firstShown = (page - 1) * filters.perPage
+  const onPage = visible.slice(firstShown, firstShown + filters.perPage)
+
+  function goToPage(number: number) {
+    setPickedPage(number)
+    toolbar.current?.scrollIntoView()
+  }
+
   const unreadIds = visible.filter((article) => !article.is_read).map((article) => article.id)
   const isFiltered =
     search !== '' || filters.program !== 'all' || filters.topic !== '' || filters.days !== 0 || filters.skippedSources.length > 0
@@ -280,7 +292,7 @@ function News() {
               <button
                 key={value}
                 className={view === value ? 'status-tab active' : 'status-tab'}
-                onClick={() => { setView(value); setShown(PAGE_SIZE) }}
+                onClick={() => { setView(value); setPickedPage(1) }}
               >
                 {t(label)}
                 {count > 0 && <span className="tab-count">{count}</span>}
@@ -293,12 +305,12 @@ function News() {
           type="text"
           placeholder={t('Search news...')}
           value={searchText}
-          onChange={(event) => { setSearchText(event.target.value); setShown(PAGE_SIZE) }}
+          onChange={(event) => { setSearchText(event.target.value); setPickedPage(1) }}
           aria-label={t('Search news')}
         />
       </div>
 
-      <div className="page-toolbar">
+      <div className="page-toolbar" ref={toolbar}>
         <div className="toolbar-filters news-toolbar">
           <select
             value={filters.program}
@@ -402,7 +414,7 @@ function News() {
           <div className="news-list">
             {visible.length === 0 && !error && <p className="empty-state">{emptyText()}</p>}
 
-            {visible.slice(0, shown).map((article) => {
+            {onPage.map((article) => {
               const names = relevantClients(article)
 
               return (
@@ -477,8 +489,19 @@ function News() {
               )
             })}
 
-            {visible.length > shown && (
-              <button className="secondary-button" onClick={() => setShown(shown + PAGE_SIZE)}>{t('Show more')}</button>
+            {visible.length > 0 && (
+              <div className="news-pages">
+                <span>
+                  {t('{from}-{to} of {total}', { from: firstShown + 1, to: firstShown + onPage.length, total: visible.length })}
+                </span>
+                <Pager page={page} pageCount={pageCount} onChange={goToPage} />
+                <label>
+                  {t('Articles per page')}
+                  <select value={filters.perPage} onChange={(event) => changeFilters({ perPage: Number(event.target.value) })}>
+                    {pageSizes.map((size) => <option value={size} key={size}>{size}</option>)}
+                  </select>
+                </label>
+              </div>
             )}
           </div>
         </div>
