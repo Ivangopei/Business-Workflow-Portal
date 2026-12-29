@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import {BrowserRouter, Routes, Route, Link, useLocation, useNavigate, useSearchParams} from 'react-router-dom'
 import Dashboard from './pages/Dashboard'
 import Clients from './pages/Clients'
@@ -77,6 +77,14 @@ function TopBar() {
 }
 
 
+// a list opened from the search page only shows that result.
+// this starts the list over when it's opened from the menu again.
+function ListPage({ children }: { children: ReactNode }) {
+  const [params] = useSearchParams()
+  return <Fragment key={params.get('q')}>{children}</Fragment>
+}
+
+
 type WorkspaceProps = {
   user: User
   onSignOut: () => void
@@ -142,14 +150,14 @@ function Workspace({ user, onSignOut, onUserChanged }: WorkspaceProps) {
 
           {settings && <Routes>
             <Route path="/" element={<Dashboard user={user} />} />
-            <Route path="/clients" element={<Clients />} />
-            <Route path="/tasks" element={<Tasks settings={settings} />} />
-            <Route path="/follow-ups" element={<FollowUps settings={settings} />} />
+            <Route path="/clients" element={<ListPage><Clients /></ListPage>} />
+            <Route path="/tasks" element={<ListPage><Tasks settings={settings} /></ListPage>} />
+            <Route path="/follow-ups" element={<ListPage><FollowUps settings={settings} /></ListPage>} />
             <Route path="/news" element={<News />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:projectId" element={<ProjectDetail />} />
-            <Route path="/contacts" element={<Contacts />} />
-            <Route path="/documents" element={<Documents settings={settings} />} />
+            <Route path="/contacts" element={<ListPage><Contacts /></ListPage>} />
+            <Route path="/documents" element={<ListPage><Documents settings={settings} /></ListPage>} />
             <Route path="/activity" element={<Activity />} />
             <Route path="/settings" element={<Settings user={user} settings={settings} onSaved={reloadSettings} />} />
             <Route path="/search" element={<Search />} />

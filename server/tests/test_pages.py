@@ -18,6 +18,24 @@ def test_clients_contacts_and_tasks(user):
     assert find(user.get("/api/contacts").json(), contact_id) is None
 
 
+def test_individual_keeps_email_and_phone(user):
+    form = {"name": "Ana Cruz", "type": "individual", "location": "Dover", "email": "ana@test.dev", "phone": "555"}
+    client_id = user.post("/api/clients", json=form).json()["id"]
+
+    def saved():
+        client = find(user.get("/api/clients").json(), client_id)
+        return client["primary_email"], client["primary_phone"]
+
+    assert saved() == ("ana@test.dev", "555")
+    assert user.put(f"/api/clients/{client_id}", json={**form, "location": "Newark"}).status_code == 200
+    assert saved() == ("ana@test.dev", "555")
+    user.put(f"/api/clients/{client_id}", json={**form, "email": None})  # taking one out on purpose
+    assert saved() == (None, "555")
+
+    assert user.put(f"/api/clients/{client_id}", json={**form, "email": None, "phone": None}).status_code == 422
+    assert user.post("/api/clients", json={"name": "Co", "type": "business", "location": "Dover"}).status_code == 422
+
+
 def test_projects(user):
     form = {"client_id": 5, "name": "Spring crew", "program": "h2b", "status": "active"}
     project_id = user.post("/api/projects", json=form).json()["id"]
