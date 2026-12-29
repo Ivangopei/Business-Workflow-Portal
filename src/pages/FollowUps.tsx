@@ -151,7 +151,11 @@ function FollowUps({ settings }: { settings: Settings }) {
 
   function closeModal() {
     setIsModalOpen(false)
-    setParams({}, { replace: true }) // so a refresh doesn't open the form again
+    // so a refresh doesn't open the form again
+    setParams((current) => {
+      for (const name of ['new', 'contact', 'subject']) current.delete(name)
+      return current
+    }, { replace: true })
   }
 
   async function setDone(followUp: FollowUp, done: boolean) {

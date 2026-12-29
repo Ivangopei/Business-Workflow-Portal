@@ -1,7 +1,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app import storage
 from app.db import get_connection
@@ -50,23 +50,32 @@ class ClientInput(BaseModel):
     industry: str | None = None
     location: str = Field(min_length=1)
     status: Literal["active", "waiting", "onboarding"] = "onboarding"
-    primary_contact: str = Field(min_length=1)  # a person's name, or an email/phone for individuals
+    primary_contact: str | None = None  # the contact person's name, for businesses
+    email: str | None = None  # for individuals
+    phone: str | None = None
     programs: list[Literal["h2a", "h2b", "eb3"]] = []
+
+    @model_validator(mode="after")
+    def check_contact(self):
+        if self.type == "business" and not self.primary_contact:
+            raise ValueError("a business needs a primary contact")
+        if self.type == "individual" and not (self.email or self.phone):
+            raise ValueError("an individual needs an email or a phone")
+        return self
 
 
 def to_proc_params(client: ClientInput):
     """Turns the form data into the values the stored procs expect.
 
     Businesses have a contact person. For individuals, the client is
-    their own contact, and the form field holds their email or phone.
+    their own contact, with an email, a phone or both.
     """
     if client.type == "business":
         contact_name, email, phone = client.primary_contact, None, None
         industry = client.industry or None
     else:
         contact_name = client.name
-        email = client.primary_contact if "@" in client.primary_contact else None
-        phone = None if email else client.primary_contact
+        email, phone = client.email or None, client.phone or None
         industry = None
 
     return (client.name, client.type, industry, client.location, client.status,

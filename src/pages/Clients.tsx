@@ -16,7 +16,10 @@ type Client = {
   type: ClientType
   industry?: string
   location: string
-  primaryContact: string
+  primaryContact: string // what the table shows
+  contactName: string
+  email: string
+  phone: string
   status: ClientStatus
   programs: Program[]
   openTasks: number
@@ -46,7 +49,9 @@ type NewClient = {
   industry: string | null
   location: string
   status: ClientStatus
-  primary_contact: string
+  primary_contact: string | null // businesses
+  email: string | null // individuals
+  phone: string | null
   programs: Program[]
 }
 
@@ -64,6 +69,9 @@ function toClient(row: ApiClient): Client {
     industry: row.industry ?? undefined,
     location: row.location ?? '',
     primaryContact: contact ?? '—',
+    contactName: row.primary_contact ?? '',
+    email: row.primary_email ?? '',
+    phone: row.primary_phone ?? '',
     status: row.status,
     programs: row.programs ? (row.programs.split(', ') as Program[]) : [],
     openTasks: Number(row.open_tasks),
@@ -104,6 +112,8 @@ type ClientModalProps = {
 function ClientModal({ client, onClose, onSave }: ClientModalProps) {
   const isEditing = client !== null
   const [clientType, setClientType] = useState<ClientType>(client?.type ?? 'business')
+  const [email, setEmail] = useState(client?.email ?? '')
+  const [phone, setPhone] = useState(client?.phone ?? '')
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -118,7 +128,9 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
       industry: clientType === 'business' ? String(form.get('industry') ?? '').trim() || null : null,
       location: String(form.get('location')).trim(),
       status: form.get('status') as ClientStatus,
-      primary_contact: String(form.get('contact')).trim(),
+      primary_contact: clientType === 'business' ? String(form.get('contact')).trim() : null,
+      email: clientType === 'individual' ? email.trim() || null : null,
+      phone: clientType === 'individual' ? phone.trim() || null : null,
       programs: form.getAll('programs') as Program[],
     }
 
@@ -207,18 +219,37 @@ function ClientModal({ client, onClose, onSave }: ClientModalProps) {
               />
             </div>
 
-            <div className="form-field">
-              <label htmlFor="client-contact">
-                {clientType === 'business' ? t('Primary contact') : t('Email or phone')}
-              </label>
-              <input
-                id="client-contact"
-                name="contact"
-                type="text"
-                required
-                defaultValue={client && client.primaryContact !== '—' ? client.primaryContact : ''}
-              />
-            </div>
+            {clientType === 'business' ? (
+              <div className="form-field">
+                <label htmlFor="client-contact">{t('Primary contact')}</label>
+                <input id="client-contact" name="contact" type="text" required defaultValue={client?.contactName} />
+              </div>
+            ) : (
+              <div className="form-field">
+                <span className="form-label">{t('Email or phone')}</span>
+                {/* one of the two is enough */}
+                <div className="form-row">
+                  <input
+                    id="client-email"
+                    type="email"
+                    placeholder={t('Email')}
+                    aria-label={t('Email')}
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required={phone.trim() === ''}
+                  />
+                  <input
+                    id="client-phone"
+                    type="tel"
+                    placeholder={t('Phone')}
+                    aria-label={t('Phone')}
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    required={email.trim() === ''}
+                  />
+                </div>
+              </div>
+            )}
 
             <fieldset className="form-field program-options">
               <legend className="form-label">{t('Programs')}</legend>
